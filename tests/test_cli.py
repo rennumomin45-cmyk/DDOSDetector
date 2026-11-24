@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import subprocess
+import sys
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -22,6 +24,19 @@ from minimon.cli import _build_actions, _render_table, app
 from minimon.config import MinimonConfig
 
 runner = CliRunner()
+
+
+def test_demo_prints_per_second_table_and_exactly_one_attack_event() -> None:
+    result = runner.invoke(app, ["demo"])
+
+    assert result.exit_code == 0, result.output
+    assert "Second" in result.output
+    assert (
+        len([line for line in result.output.splitlines() if line.startswith("ATTACK ")])
+        == 1
+    )
+    assert "RECOVERED " in result.output
+    assert "SYN FLOOD" in result.output
 
 
 def test_run_replays_pcap_and_dispatches_configured_action(
@@ -68,6 +83,58 @@ actions:
 
     assert result.exit_code == 0, result.output
     assert any("syn_flood" in record.message for record in caplog.records)
+
+
+def test_run_generated_pcap_prints_attack_recovery_and_summary(
+    tmp_path: Path,
+) -> None:
+    pcap_path = tmp_path / "synthetic-flood.pcap"
+    generated = subprocess.run(
+        [
+            sys.executable,
+            "scripts/generate_pcap.py",
+            "--output",
+            str(pcap_path),
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert "30-second synthetic capture" in generated.stdout
+
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """\
+interface: test0
+monitored_networks:
+  - 203.0.113.0/24
+thresholds:
+  packets_per_second_per_host: 300
+  megabits_per_second_per_host: 100
+  flows_per_second_per_host: 10000
+  consecutive_breaches: 2
+ban_duration_seconds: 30
+actions: []
+""",
+        encoding="utf-8",
+    )
+    result = runner.invoke(
+        app,
+        ["run", "--config", str(config_path), "--pcap", str(pcap_path)],
+    )
+
+    assert result.exit_code == 0, result.output
+    attack_lines = [
+        line for line in result.output.splitlines() if line.startswith("ATTACK ")
+    ]
+    recovery_lines = [
+        line for line in result.output.splitlines() if line.startswith("RECOVERED ")
+    ]
+    assert attack_lines == ["ATTACK t=12.0s host=203.0.113.10 type=syn_flood"]
+    assert recovery_lines == ["RECOVERED t=22.0s host=203.0.113.10 type=syn_flood"]
+    assert "1 attack detected" in result.output
 
 
 def test_configured_pcap_source_requires_a_pcap_path(tmp_path: Path) -> None:

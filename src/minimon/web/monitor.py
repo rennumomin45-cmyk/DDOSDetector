@@ -87,7 +87,10 @@ class DashboardMonitor:
         self._runtime = (
             runtime_config,
             TrafficAggregator(runtime_config.monitored_networks),
-            AttackDetector(runtime_config.thresholds),
+            AttackDetector(
+                runtime_config.thresholds,
+                consecutive_breaches=runtime_config.thresholds.consecutive_breaches,
+            ),
             _build_actions(runtime_config, self.config_path.parent),
         )
         self._thread = Thread(

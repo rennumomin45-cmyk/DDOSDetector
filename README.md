@@ -96,7 +96,7 @@ python -m minimon.cli run --config demo.yaml --pcap demo.pcap
 ```
 
 The generator writes packets to disk; it does not transmit traffic. A confirmed
-event appears as a structured log record:
+event is printed to the console and appears as a structured log record:
 
 ```text
 WARNING:minimon.actions:{"action":"log","dry_run":true,"event":{"ip":"203.0.113.10","rates":{"flows_per_second":1001.0,"megabits_per_second":0.432432,"packets_per_second":1001.0,"protocol_counts":{"TCP":1001},"syn_count":1001},"timestamp":1700000003,"type":"syn_flood"}}
@@ -121,7 +121,8 @@ to select a flow collector.
 | `interface` | Live-capture interface; required but unused for pcap replay. |
 | `source` | `live` (default), `pcap`, or `netflow`. Use `--sflow-port` for sFlow. |
 | `monitored_networks` | Destination CIDRs included in aggregation. |
-| `thresholds` | Per-host `packets_per_second_per_host`, `megabits_per_second_per_host`, and `flows_per_second_per_host` limits. |
+| `thresholds` | Per-host packet, Mbps, and flow limits; optional `consecutive_breaches` confirmation count (default: `3`). |
+| `thresholds.consecutive_breaches` | Number of consecutive one-second threshold breaches required before confirming an attack; defaults to `3`. |
 | `thresholds.syn_ratio_threshold_per_host` | Optional per-host SYN share limit in `[0, 1]`; unset by default. When set, a higher SYN-to-packet ratio counts as a breach. |
 | `ban_duration_seconds` | Duration for temporary nftables blocks. |
 | `actions` | Array of actions with `name`, optional `enabled`, and `settings`. |
@@ -143,6 +144,24 @@ loaded with `--ml-model` alone. See
 for a synthetic precision/recall comparison.
 
 ## Testing
+
+Run the built-in synthetic SYN-flood scenario without a pcap or configuration
+file:
+
+```console
+minimon demo
+```
+
+It prints one-second traffic rates for normal traffic, a flood against one
+host, and recovery, along with the detected attack and recovery events.
+
+For a 30-second pcap replay instead, generate the offline capture and run it
+with a configuration that monitors `203.0.113.0/24`:
+
+```console
+python scripts/generate_pcap.py --output synthetic_flood.pcap
+minimon run --config demo.yaml --pcap synthetic_flood.pcap
+```
 
 The root `Makefile` provides `setup`, `test`, `lint`, `demo`, and `docker-up`.
 The demo generates and replays a local synthetic SYN flood, then prints the

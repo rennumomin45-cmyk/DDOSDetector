@@ -16,6 +16,7 @@ class ThresholdConfig(BaseModel):
     packets_per_second_per_host: int = Field(gt=0)
     megabits_per_second_per_host: float = Field(gt=0)
     flows_per_second_per_host: int = Field(gt=0)
+    consecutive_breaches: int = Field(default=3, ge=1)
     syn_ratio_threshold_per_host: float | None = Field(default=None, ge=0, le=1)
 
 

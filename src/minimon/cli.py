@@ -14,6 +14,7 @@ from threading import Event, Thread
 from typing import Annotated
 
 import typer
+from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
@@ -33,9 +34,10 @@ from minimon.capture import (
     SFlowSource,
 )
 from minimon.collectors.netflow import NetFlowV5Listener
-from minimon.config import ActionConfig, MinimonConfig, load_config
+from minimon.config import ActionConfig, MinimonConfig, ThresholdConfig, load_config
 from minimon.detect import (
     AttackDetector,
+    AttackEvent,
     DetectionEvent,
     RecoveryEvent,
 )
@@ -126,7 +128,30 @@ def run(
     """Run capture, aggregation, detection, and configured actions."""
     runtime_config = load_config(config)
     aggregator = TrafficAggregator(runtime_config.monitored_networks)
-    detector = AttackDetector(runtime_config.thresholds)
+    detector = AttackDetector(
+        runtime_config.thresholds,
+        consecutive_breaches=runtime_config.thresholds.consecutive_breaches,
+    )
+    attack_count = 0
+
+    def report_events(
+        _metrics: dict[str, HostMetrics],
+        events: list[DetectionEvent],
+        _timestamp: float,
+    ) -> None:
+        nonlocal attack_count
+        for event in events:
+            if isinstance(event, AttackEvent):
+                attack_count += 1
+                typer.echo(
+                    f"ATTACK t={event.timestamp:.1f}s host={event.ip} type={event.type}"
+                )
+            elif isinstance(event, RecoveryEvent):
+                typer.echo(
+                    f"RECOVERED t={event.timestamp:.1f}s host={event.ip} "
+                    f"type={event.recovered_attack_type}"
+                )
+
     ml_detector = None
     if ml_baseline_pcap is not None:
         ml_detector = MLAnomalyDetector().fit(
@@ -161,6 +186,7 @@ def run(
                 actions,
                 exporter,
                 ml_detector,
+                report_events,
             )
         elif netflow_port is not None:
             _run_netflow(
@@ -173,6 +199,7 @@ def run(
                 actions,
                 exporter,
                 ml_detector,
+                report_events,
             )
         elif sflow_port is not None:
             _run_live(
@@ -182,6 +209,7 @@ def run(
                 actions,
                 exporter,
                 ml_detector,
+                report_events,
             )
         elif runtime_config.source == "pcap":
             raise typer.BadParameter("--pcap is required when config source is 'pcap'")
@@ -193,6 +221,7 @@ def run(
                 actions,
                 exporter,
                 ml_detector,
+                report_events,
             )
         else:
             _run_live(
@@ -202,12 +231,106 @@ def run(
                 actions,
                 exporter,
                 ml_detector,
+                report_events,
             )
     except KeyboardInterrupt:
         typer.echo("Interrupted; shutting down.", err=True)
     finally:
         if exporter is not None:
             exporter.stop()
+    typer.echo(f"{attack_count} attack{'s' if attack_count != 1 else ''} detected")
+
+
+@app.command()
+def demo() -> None:
+    """Run a built-in synthetic SYN-flood scenario."""
+    target = "203.0.113.10"
+    base_timestamp = 1_700_000_000.0
+    thresholds = ThresholdConfig(
+        packets_per_second_per_host=100,
+        megabits_per_second_per_host=1000,
+        flows_per_second_per_host=10_000,
+    )
+    aggregator = TrafficAggregator(["203.0.113.0/24"])
+    detector = AttackDetector(thresholds)
+    rows: list[tuple[int, str, HostMetrics]] = []
+    events: list[str] = []
+    phases = (
+        ("NORMAL", 20, "A"),
+        ("SYN FLOOD", 250, "S"),
+        ("RECOVERY", 20, "A"),
+    )
+
+    def record_update(
+        metrics: dict[str, HostMetrics],
+        detected_events: list[DetectionEvent],
+        timestamp: float,
+    ) -> None:
+        second = int(timestamp - base_timestamp)
+        phase = phases[second // 10][0]
+        rates = metrics.get(target)
+        if rates is not None:
+            rows.append((second + 1, phase, rates))
+        for event in detected_events:
+            event_second = int(event.timestamp - base_timestamp)
+            if isinstance(event, RecoveryEvent):
+                events.append(
+                    f"RECOVERED t+{event_second}s host={event.ip} "
+                    f"type={event.recovered_attack_type}"
+                )
+            else:
+                events.append(
+                    f"ATTACK t+{event_second}s host={event.ip} "
+                    f"type={event.type} "
+                    f"pps={event.rates.packets_per_second:.0f}"
+                )
+
+    for second in range(30):
+        _, packet_count, tcp_flags = phases[second // 10]
+        for packet_index in range(packet_count):
+            aggregator.add_packet(
+                PacketRecord(
+                    timestamp=(
+                        base_timestamp
+                        + second
+                        + (packet_index + 1) / (packet_count + 1)
+                    ),
+                    src_ip="198.51.100.1",
+                    dst_ip=target,
+                    protocol="TCP",
+                    src_port=20_000 + packet_index,
+                    dst_port=80,
+                    size=60,
+                    tcp_flags=tcp_flags,
+                )
+            )
+        _evaluate(
+            aggregator,
+            detector,
+            [],
+            base_timestamp + second + 0.99,
+            on_update=record_update,
+        )
+
+    table = Table(title="Minimon synthetic SYN-flood demo (one-second rates)")
+    table.add_column("Second", justify="right")
+    table.add_column("Phase")
+    table.add_column("Destination IP")
+    table.add_column("Packets/sec", justify="right")
+    table.add_column("Mbps", justify="right")
+    table.add_column("Flows/sec", justify="right")
+    for second, phase, rates in rows:
+        table.add_row(
+            str(second),
+            phase,
+            target,
+            f"{rates.packets_per_second:,.1f}",
+            f"{rates.megabits_per_second:,.3f}",
+            f"{rates.flows_per_second:,.1f}",
+        )
+    Console().print(table)
+    for event in events:
+        typer.echo(event)
 
 
 @app.command()

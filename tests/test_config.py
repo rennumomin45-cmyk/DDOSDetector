@@ -38,6 +38,7 @@ def test_load_config_parses_valid_yaml(tmp_path: Path) -> None:
     assert config.thresholds.packets_per_second_per_host == 10000
     assert config.thresholds.megabits_per_second_per_host == 100
     assert config.thresholds.flows_per_second_per_host == 1000
+    assert config.thresholds.consecutive_breaches == 3
     assert config.thresholds.syn_ratio_threshold_per_host is None
     assert config.ban_duration_seconds == 300
     assert config.actions[0].settings == {"level": "warning"}
@@ -51,6 +52,24 @@ def test_config_accepts_syn_ratio_threshold() -> None:
     config = MinimonConfig.model_validate(data)
 
     assert config.thresholds.syn_ratio_threshold_per_host == 0.75
+
+
+def test_config_accepts_consecutive_breaches() -> None:
+    data = yaml.safe_load(VALID_CONFIG)
+    data["thresholds"]["consecutive_breaches"] = 2
+
+    config = MinimonConfig.model_validate(data)
+
+    assert config.thresholds.consecutive_breaches == 2
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_config_rejects_non_positive_consecutive_breaches(value: int) -> None:
+    data = yaml.safe_load(VALID_CONFIG)
+    data["thresholds"]["consecutive_breaches"] = value
+
+    with pytest.raises(ValidationError):
+        MinimonConfig.model_validate(data)
 
 
 @pytest.mark.parametrize("value", [-0.01, 1.01])

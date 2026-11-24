@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Minimon Dashboard</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        background: #0b1220;
+        color: #e5edf8;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { max-width: 1100px; margin: 0 auto; padding: 38px 24px; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+      h1 { margin: 0; font-size: 1.65rem; letter-spacing: -.03em; }
+      .subtitle, .muted { color: #91a1b9; }
+      .subtitle { margin: 8px 0 28px; }
+      .status { display: inline-flex; align-items: center; gap: 9px; color: #aab8ca; font-size: .9rem; }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: #718096; }
+      .connected .dot { background: #34d399; box-shadow: 0 0 12px #34d399; }
+      .error .dot { background: #fb7185; }
+      section { margin-top: 24px; border: 1px solid #263449; border-radius: 12px; background: #111b2b; overflow: hidden; }
+      .section-heading { padding: 18px 20px; border-bottom: 1px solid #263449; }
+      h2 { margin: 0; font-size: 1rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; text-align: left; }
+      th, td { padding: 13px 20px; border-bottom: 1px solid #202d40; white-space: nowrap; }
+      th { color: #91a1b9; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+      td { font-variant-numeric: tabular-nums; }
+      tr:last-child td { border-bottom: 0; }
+      .empty { padding: 26px 20px; color: #91a1b9; text-align: center; }
+      .event { display: flex; justify-content: space-between; gap: 16px; padding: 13px 20px; border-bottom: 1px solid #202d40; }
+      .event:last-child { border-bottom: 0; }
+      .attack { color: #fb7185; }
+      .recovery { color: #34d399; }
+      @media (max-width: 600px) {
+        main { padding: 24px 14px; }
+        header { align-items: flex-start; flex-direction: column; }
+        .event { align-items: flex-start; flex-direction: column; gap: 4px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Minimon</h1>
+          <p class="subtitle">Live per-host traffic and detector events</p>
+        </div>
+        <div id="connection" class="status"><span class="dot"></span><span>Connecting</span></div>
+      </header>
+      <section>
+        <div class="section-heading"><h2>Monitored hosts</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Destination</th><th>Packets / sec</th><th>Mbps</th><th>Flows / sec</th><th>SYNs</th><th>Sources</th></tr>
+            </thead>
+            <tbody id="hosts"><tr><td class="empty" colspan="6">Waiting for the first update…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <div class="section-heading"><h2>Detector events</h2></div>
+        <div id="events"><div class="empty">No attack or recovery events yet.</div></div>
+      </section>
+      <p id="updated" class="muted"></p>
+    </main>
+    <script>
+      const connection = document.querySelector("#connection");
+      const hostRows = document.querySelector("#hosts");
+      const eventList = document.querySelector("#events");
+      const updated = document.querySelector("#updated");
+      const stream = new EventSource("/api/stream");
+      const events = [];
+
+      stream.onopen = () => {
+        connection.className = "status connected";
+        connection.lastElementChild.textContent = "Live";
+      };
+      stream.onerror = () => {
+        connection.className = "status";
+        connection.lastElementChild.textContent = "Reconnecting";
+      };
+      stream.onmessage = ({ data }) => {
+        const update = JSON.parse(data);
+        if (update.type === "error") {
+          connection.className = "status error";
+          connection.lastElementChild.textContent = update.error;
+          return;
+        }
+        renderHosts(update.hosts || []);
+        (update.events || []).forEach((event) => events.unshift(event));
+        events.length = Math.min(events.length, 20);
+        renderEvents();
+        updated.textContent = `Last update: ${new Date(update.timestamp * 1000).toLocaleTimeString()}`;
+      };
+
+      function renderHosts(hosts) {
+        hostRows.replaceChildren();
+        if (!hosts.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.className = "empty";
+          cell.colSpan = 6;
+          cell.textContent = "No monitored traffic in the current window.";
+          row.append(cell);
+          hostRows.append(row);
+          return;
+        }
+        hosts.sort((a, b) => b.packets_per_second - a.packets_per_second);
+        for (const host of hosts) {
+          const row = document.createElement("tr");
+          for (const value of [
+            host.ip,
+            Number(host.packets_per_second).toFixed(1),
+            Number(host.megabits_per_second).toFixed(3),
+            Number(host.flows_per_second).toFixed(1),
+            host.syn_count,
+            host.unique_source_ips,
+          ]) {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.append(cell);
+          }
+          hostRows.append(row);
+        }
+      }
+
+      function renderEvents() {
+        eventList.replaceChildren();
+        if (!events.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No attack or recovery events yet.";
+          eventList.append(empty);
+          return;
+        }
+        for (const event of events.slice(0, 20)) {
+          const item = document.createElement("div");
+          item.className = "event";
+          const summary = document.createElement("strong");
+          summary.className = event.kind;
+          summary.textContent = `${event.kind === "attack" ? "Attack" : "Recovery"}: ${event.attack_type}`;
+          const details = document.createElement("span");
+          details.textContent = `${event.ip} · ${new Date(event.timestamp * 1000).toLocaleTimeString()}`;
+          item.append(summary, details);
+          eventList.append(item);
+        }
+      }
+    </script>
+  </body>
+</html>

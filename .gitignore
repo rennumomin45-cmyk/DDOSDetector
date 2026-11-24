@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments and local settings
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Test, lint, and coverage output
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated demo artifacts and trained models
+demo.pcap
+demo.yaml
+*.joblib
+
+# Notebook and editor state
+.ipynb_checkpoints/
+.vscode/

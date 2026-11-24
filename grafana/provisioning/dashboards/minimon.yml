@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: minimon
+    orgId: 1
+    folder: minimon
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

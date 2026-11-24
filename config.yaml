@@ -1,0 +1,20 @@
+interface: eth0
+source: live
+monitored_networks:
+  - 192.0.2.0/24
+  - 2001:db8::/32
+
+thresholds:
+  packets_per_second_per_host: 10000
+  megabits_per_second_per_host: 100
+  flows_per_second_per_host: 1000
+  # Optional: disabled by default. For example, set to 0.8 to flag SYN share > 80%.
+  # syn_ratio_threshold_per_host: 0.8
+
+ban_duration_seconds: 300
+
+actions:
+  - name: log
+    enabled: true
+    settings:
+      level: warning

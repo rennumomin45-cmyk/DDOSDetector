@@ -1,0 +1,49 @@
+services:
+  minimon:
+    build: .
+    command:
+      - run
+      - --config
+      - /app/config.yaml
+      - --metrics-port
+      - "9100"
+      - --metrics-address
+      - 0.0.0.0
+    network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/minimon-dashboard.json:/var/lib/grafana/dashboards/minimon-dashboard.json:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  grafana_data:
+  prometheus_data:

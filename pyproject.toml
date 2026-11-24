@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minimon"
+version = "0.1.0"
+description = "A lightweight network traffic anomaly detector."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic==2.14.4",
+    "PyYAML==6.0.4",
+    "scapy==2.8.0",
+    "rich==15.0.0",
+    "typer==0.29.2",
+    "prometheus-client==0.26.0",
+    "pytest==9.2.0",
+    "fastapi==0.115.12",
+    "uvicorn==0.34.0",
+    "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff==0.17.6",
+]
+ml = [
+    "joblib==1.6.0",
+    "scikit-learn==1.9.1",
+]
+bench = [
+    "matplotlib==3.11.2",
+]
+
+[project.scripts]
+minimon = "minimon.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"minimon.web" = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -10,7 +10,7 @@ from minimon.config import ThresholdConfig
 from minimon.detect import AttackDetector, AttackEvent, RecoveryEvent
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR = ROOT / "scripts" / "generate_synthetic_pcap.py"
+GENERATOR = ROOT / "scripts" / "generate_pcap.py"
 BASE_TIMESTAMP = 1_700_000_000.0
 
 

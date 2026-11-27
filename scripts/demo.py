@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR = ROOT / "scripts" / "generate_synthetic_pcap.py"
+GENERATOR = ROOT / "scripts" / "generate_pcap.py"
 TARGET = "203.0.113.10"
 BASE_TIMESTAMP = 1_700_000_000.0
 SYN_COUNT = 4000
@@ -39,8 +41,21 @@ def _format_elapsed(seconds: float) -> str:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="minimon-demo-") as directory:
-        workdir = Path(directory)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="directory for generated demo files (defaults to a temporary directory)",
+    )
+    arguments = parser.parse_args()
+    directory = (
+        nullcontext(arguments.output_dir)
+        if arguments.output_dir is not None
+        else tempfile.TemporaryDirectory(prefix="minimon-demo-")
+    )
+    with directory as output_directory:
+        workdir = Path(output_directory)
+        workdir.mkdir(parents=True, exist_ok=True)
         pcap_path = workdir / "synthetic-flood.pcap"
         config_path = workdir / "demo.yaml"
         config_path.write_text(

@@ -1,6 +1,6 @@
 from scapy.all import rdpcap, IP
 from collections import Counter
-p = rdpcap("synthetic_traffic.pcap")
+p = rdpcap("synthetic_flood.pcap")
 t0 = float(p[0].time)
 c = Counter()
 for x in p:

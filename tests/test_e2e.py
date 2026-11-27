@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from minimon.cli import app
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR = ROOT / "scripts" / "generate_synthetic_pcap.py"
+GENERATOR = ROOT / "scripts" / "generate_pcap.py"
 
 
 def test_synthetic_syn_flood_replay_emits_exactly_one_attack(

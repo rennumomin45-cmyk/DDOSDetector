@@ -66,9 +66,9 @@ on network speed; offline replay needs no capture privileges.
 ```console
 python -m pip install -e .
 # Windows PowerShell
-python scripts\generate_synthetic_pcap.py --output demo.pcap --syn-count 4000
+python scripts\generate_pcap.py --output demo.pcap --syn-count 4000
 # macOS/Linux
-python scripts/generate_synthetic_pcap.py --output demo.pcap --syn-count 4000
+python scripts/generate_pcap.py --output demo.pcap --syn-count 4000
 ```
 
 Save this as `demo.yaml`:

@@ -6,18 +6,44 @@ import argparse
 from pathlib import Path
 
 from scapy.all import wrpcap
-from scapy.layers.inet import IP, TCP
+from scapy.layers.inet import ICMP, IP, TCP, UDP
 from scapy.layers.l2 import Ether
+from scapy.packet import Packet
 
 TARGET = "203.0.113.10"
 BASE_TIMESTAMP = 0.5
 NORMAL_PACKETS_PER_SECOND = 20
 SYN_FLOOD_PACKETS_PER_SECOND = 2000
+SAMPLE_BASE_TIMESTAMP = 1_700_000_000.0
 
 
-def generate_pcap(output_path: str | Path) -> Path:
-    """Write 10 seconds normal, 10 seconds SYN flood, then 10 seconds normal."""
-    packets = []
+def generate_pcap(
+    output_path: str | Path,
+    syn_count: int | None = None,
+    *,
+    include_recovery: bool = False,
+) -> Path:
+    """Write a 30-second demo capture or a compact deterministic sample."""
+    if syn_count is not None and syn_count <= 0:
+        raise ValueError("syn_count must be greater than zero")
+    if not isinstance(include_recovery, bool):
+        raise ValueError("include_recovery must be a boolean")
+    if include_recovery and syn_count is None:
+        raise ValueError("include_recovery requires syn_count")
+
+    if syn_count is not None:
+        packets = _sample_packets(syn_count, include_recovery)
+    else:
+        packets = _demo_packets()
+
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    wrpcap(str(output), packets)
+    return output
+
+
+def _demo_packets() -> list[Packet]:
+    packets: list[Packet] = []
     for second in range(30):
         is_flood = 10 <= second < 20
         packet_count = (
@@ -43,11 +69,54 @@ def generate_pcap(output_path: str | Path) -> Path:
                 BASE_TIMESTAMP + second + (packet_index + 1) / (packet_count + 1)
             )
             packets.append(packet)
+    return packets
 
-    output = Path(output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    wrpcap(str(output), packets)
-    return output
+
+def _sample_packets(syn_count: int, include_recovery: bool) -> list[Packet]:
+    packets = [
+        Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+        / IP(src="192.0.2.10", dst=TARGET)
+        / TCP(sport=54000, dport=443, flags="S"),
+        Ether(src="02:00:00:00:00:02", dst="02:00:00:00:00:01")
+        / IP(src=TARGET, dst="192.0.2.10")
+        / TCP(sport=443, dport=54000, flags="SA"),
+        Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+        / IP(src="192.0.2.10", dst=TARGET)
+        / TCP(sport=54000, dport=443, flags="A"),
+        Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+        / IP(src="192.0.2.10", dst="203.0.113.53")
+        / UDP(sport=53000, dport=53),
+        Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+        / IP(src="192.0.2.10", dst="192.0.2.1")
+        / ICMP(),
+    ]
+
+    for index, packet in enumerate(packets):
+        packet.time = SAMPLE_BASE_TIMESTAMP + index * 0.1
+
+    flood_start = len(packets)
+    for index in range(syn_count):
+        source_ip = f"198.51.100.{index % 254 + 1}"
+        packet = (
+            Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+            / IP(src=source_ip, dst=TARGET)
+            / TCP(sport=1024 + index % 64511, dport=80, flags="S")
+        )
+        packet.time = SAMPLE_BASE_TIMESTAMP + flood_start * 0.1 + index * 0.001
+        packets.append(packet)
+
+    if include_recovery:
+        packet = (
+            Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+            / IP(src="192.0.2.10", dst=TARGET)
+            / TCP(sport=54000, dport=443, flags="A")
+        )
+        packet.time = (
+            SAMPLE_BASE_TIMESTAMP + flood_start * 0.1 + syn_count * 0.001 + 2.0
+        )
+        packets.append(packet)
+
+    return packets
 
 
 def main() -> None:
@@ -58,9 +127,34 @@ def main() -> None:
         default=Path("synthetic_flood.pcap"),
         help="pcap file to create (default: synthetic_flood.pcap)",
     )
+    parser.add_argument(
+        "--syn-count",
+        type=int,
+        help=(
+            "write a compact sample with this many SYN packets instead of "
+            "the 30-second demo"
+        ),
+    )
+    parser.add_argument(
+        "--include-recovery",
+        action="store_true",
+        help="append benign traffic after a compact sample's SYN flood",
+    )
     arguments = parser.parse_args()
-    output = generate_pcap(arguments.output)
-    print(f"Wrote 30-second synthetic capture to {output}")
+    try:
+        output = generate_pcap(
+            arguments.output,
+            arguments.syn_count,
+            include_recovery=arguments.include_recovery,
+        )
+    except ValueError as error:
+        parser.error(str(error))
+    description = (
+        "compact synthetic capture"
+        if arguments.syn_count is not None
+        else "30-second synthetic capture"
+    )
+    print(f"Wrote {description} to {output}")
 
 
 if __name__ == "__main__":

@@ -7,9 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_demo_prints_attack_and_recovery_timeline() -> None:
+def test_demo_prints_attack_and_recovery_timeline(tmp_path: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "scripts/demo.py"],
+        [sys.executable, "scripts/demo.py", "--output-dir", str(tmp_path)],
         cwd=ROOT,
         check=True,
         capture_output=True,

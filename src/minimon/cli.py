@@ -368,6 +368,7 @@ def serve(
 
     from minimon.web.app import create_app
     from minimon.web.monitor import DashboardMonitor
+    from minimon.web.simulation import SimulationEngine
 
     monitor = DashboardMonitor(
         config_path=config,
@@ -377,7 +378,10 @@ def serve(
         netflow_address=netflow_address,
         sflow_address=sflow_address,
     )
-    uvicorn.run(create_app(monitor), host=host, port=port)
+    simulation_engine = SimulationEngine(event_stream=monitor.event_stream)
+    uvicorn.run(
+        create_app(monitor, simulation_engine), host=host, port=port
+    )
 
 
 @app.command()
@@ -430,13 +434,30 @@ def _run_pcap(
     ml_detector: MLAnomalyDetector | None = None,
     on_update: UpdateCallback | None = None,
     stop_event: Event | None = None,
+    playback_speed: float | None = None,
 ) -> None:
+    if playback_speed is not None and playback_speed <= 0:
+        raise ValueError("playback_speed must be greater than zero")
     next_tick: float | None = None
+    start_monotonic: float | None = None
+    first_timestamp: float | None = None
     for record in source:
         if stop_event is not None and stop_event.is_set():
             return
+        if playback_speed is not None:
+            if start_monotonic is None:
+                start_monotonic = time.monotonic()
+                first_timestamp = record.timestamp
+            target = start_monotonic + (record.timestamp - first_timestamp) / playback_speed
+            while True:
+                if stop_event is not None and stop_event.is_set():
+                    return
+                remaining = target - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(remaining, 0.05))
         if next_tick is None:
-            next_tick = math.floor(record.timestamp) + 1
+            next_tick = math.floor(record.timestamp)
         while next_tick < record.timestamp:
             _evaluate(
                 aggregator,
@@ -451,18 +472,8 @@ def _run_pcap(
             if next_tick < record.timestamp and not aggregator.get_metrics(
                 now=next_tick
             ):
-                _evaluate(
-                    aggregator,
-                    detector,
-                    actions,
-                    next_tick,
-                    exporter,
-                    ml_detector,
-                    on_update,
-                )
-                next_tick += 1
-                if next_tick < record.timestamp:
-                    next_tick = math.floor(record.timestamp)
+                # Long empty gap: jump directly to the record's second
+                next_tick = math.floor(record.timestamp)
         aggregator.add_packet(record)
         while next_tick <= record.timestamp:
             _evaluate(

@@ -23,6 +23,8 @@ network for development.
 - Optionally train an IsolationForest on a benign pcap and score live windows.
 - Log, invoke a script, send a webhook, or opt in to temporary nftables drops.
 - Export top-host and attack metrics to Prometheus; includes a Grafana dashboard.
+- Analyze emails, SMS, and messages for phishing, scam, and social-engineering
+  indicators with the Message Threat Analyzer (offline, rule-based; no API keys).
 
 ## Architecture
 
@@ -142,6 +144,52 @@ For ML training, install `python -m pip install -e ".[ml]"`, then pass
 loaded with `--ml-model` alone. See
 [`notebooks/detector_comparison.ipynb`](notebooks/detector_comparison.ipynb)
 for a synthetic precision/recall comparison.
+
+## Message Threat Analyzer
+
+The dashboard includes a **Message Threat Analyzer** (sidebar tab: "Message
+Analyzer") that lets you paste email, SMS, WhatsApp, or any free-form text and
+check it for phishing, scam, spam, and social-engineering indicators.
+
+### Backend endpoint
+
+`POST /api/analyze-message`
+
+Request:
+
+```json
+{
+  "message": "Your bank account is blocked. Click this link to verify your account."
+}
+```
+
+Response:
+
+```json
+{
+  "status": "HIGH RISK",
+  "risk_score": 92,
+  "category": "Phishing",
+  "reasons": ["Urgent account warning", "Suspicious link", "Request for account verification"],
+  "suspicious_keywords": ["blocked", "verify your account"],
+  "urls": [],
+  "recommendations": ["Do not click suspicious links", "Never share OTP or passwords"]
+}
+```
+
+- Classification: `SAFE` (green), `SUSPICIOUS` (yellow), or `HIGH RISK` (red).
+- Risk score: 0–100.
+- Detection is entirely rule-based and offline; no links are visited, no
+  attachments are opened, and no external APIs or API keys are required.
+- Empty messages and inputs longer than 10,000 characters are rejected.
+
+### Testing
+
+Run the analyzer tests:
+
+```console
+pytest tests/test_message_detect.py tests/test_web.py -k analyze
+```
 
 ## Testing
 

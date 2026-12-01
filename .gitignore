@@ -26,3 +26,14 @@ demo.yaml
 # Notebook and editor state
 .ipynb_checkpoints/
 .vscode/
+
+# Local tool settings and runtime logs
+.kilo/
+server.log
+
+# Local tool settings and runtime logs
+.kilo/
+server.log
+
+# Local machine configuration
+config.local.yaml

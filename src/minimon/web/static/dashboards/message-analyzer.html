@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MINIMON | Message Threat Analyzer</title>
+<link rel="stylesheet" href="/static/css/dashboard.css">
+<style>
+  .analyzer-shell { max-width: 900px; margin: 0 auto; padding: 28px 30px 40px; }
+  .analyzer-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: linear-gradient(145deg, #121e31, #0e1828);
+    padding: 24px;
+    box-shadow: var(--shadow-card);
+  }
+  .textarea-wrapper {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #0b1524;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .analyzer-card textarea {
+    width: 100%;
+    min-height: 180px;
+    background: transparent;
+    border: none;
+    padding: 16px;
+    font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--text-primary);
+    resize: vertical;
+    outline: none;
+  }
+  .analyzer-card textarea::placeholder { color: #5b718a; }
+  .btn-row { display: flex; gap: 10px; margin-bottom: 16px; }
+  .analyze-btn, .clear-btn {
+    flex: 1; padding: 12px 18px; border-radius: 9px;
+    font-weight: 700; font-size: 13px; cursor: pointer; border: none; outline: none;
+  }
+  .analyze-btn { background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; }
+  .analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .clear-btn { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .clear-btn:hover { background: #17263b; }
+  .loading {
+    display: flex; align-items: center; gap: 10px; padding: 12px;
+    border-radius: 9px; background: #17263b; border: 1px solid #2d3f58;
+    color: #93c5fd; font-size: 12px; display: none;
+  }
+  .loading .dot { width: 7px; height: 7px; border-radius: 50%; background: #60a5fa;
+    animation: bounce 1.4s infinite ease-in-out both; }
+  .loading .dot:nth-child(2) { animation-delay: 0.16s; }
+  .loading .dot:nth-child(3) { animation-delay: 0.32s; }
+  @keyframes bounce { 0%, 80%, 100% { transform: scale(0.9); } 40% { transform: scale(1.2); } }
+  .result-card { margin-top: 16px; display: none; }
+  .result-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px;
+    border-radius: 30px; font-weight: 700; font-size: 12px; letter-spacing: 0.06em;
+  }
+  .badge.safe { background: #10352f; color: #34d399; border: 1px solid #2d6a4f; }
+  .badge.suspicious { background: #4a3a10; color: #fbbf24; border: 1px solid #b45309; }
+  .badge.high-risk { background: #401e2a; color: #fb7185; border: 1px solid #e11d48; }
+  .risk-meter { margin-left: auto; text-align: right; }
+  .risk-score { font-size: 22px; font-weight: 800; }
+  .risk-label { font-size: 11px; color: var(--muted); }
+  .risk-bar { height: 6px; border-radius: 3px; background: #1c2b40; margin-top: 4px; overflow: hidden; }
+  .risk-fill { height: 100%; width: 0%; transition: width 0.4s ease; }
+  .risk-fill.safe { background: #34d399; }
+  .risk-fill.suspicious { background: #fbbf24; }
+  .risk-fill.high-risk { background: #fb7185; }
+  .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .detail-box {
+    border: 1px solid var(--border); border-radius: 9px; padding: 12px; background: #0b1524;
+  }
+  .detail-box h4 { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: #8499b5; margin: 0 0 10px; }
+  .detail-box ul { margin: 0; padding: 0; list-style: none; display: flex;
+    flex-direction: column; gap: 6px; }
+  .detail-box li { font-size: 12px; color: var(--muted); padding: 6px 10px;
+    border-radius: 6px; background: #081121; }
+  .detail-box li strong { color: var(--text-primary); }
+  .url-item { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; }
+  .recommendations { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+  .recommendations h4 { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: #8499b5; margin: 0 0 8px; }
+  .recommendations ul { margin: 0; padding: 0; list-style: none; display: flex;
+    flex-direction: column; gap: 6px; }
+  .recommendations li { font-size: 12px; color: var(--muted); padding: 6px 10px;
+    border-radius: 6px; background: #0b1524; }
+  .recommendations li::before { content: "▹"; color: #34d399; margin-right: 6px; font-weight: 800; }
+  .error-msg { color: #fb7185; font-size: 12px; margin-bottom: 10px; display: none; }
+  .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div class="brand-text">
+          <div class="brand-name">MINIMON</div>
+          <div class="brand-sub">Message Analysis</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="collapse-sidebar" title="Collapse sidebar">◀</button>
+      <button class="icon-btn" id="mobile-menu-btn" title="Menu">☰</button>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <ul class="nav-list">
+      <li><button class="nav-item" onclick="location.href='/dashboard'"><span class="nav-icon">◈</span><span>Overview</span></button></li>
+      <li><button class="nav-item" onclick="location.href='/dashboard/ddos'"><span class="nav-icon">⌁</span><span>DDoS Monitoring</span></button></li>
+      <li><button class="nav-item active"><span class="nav-icon">✉</span><span>Message Analyzer</span></button></li>
+      <li><button class="nav-item" onclick="location.href='/dashboard/simulation'"><span class="nav-icon">⚔</span><span>Attack Simulation</span></button></li>
+    </ul>
+    <div class="sidebar-footer">
+      <div class="system-pill">
+        <span class="dot"></span><span id="system-status-text">Offline Detection</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="view-title">Message Threat Analyzer</h1>
+        <p class="view-subtitle">Analyze email, SMS, WhatsApp, or any message for phishing and scams</p>
+      </div>
+      <div class="topbar-right">
+        <div class="status-badge" id="connection-badge">
+          <span class="dot"></span><span id="connection-text">Connecting</span>
+        </div>
+        <span class="last-updated" id="last-updated">Rule-based · Offline · No data stored</span>
+      </div>
+      <div id="disconnect-banner" class="disconnect-banner" hidden></div>
+    </header>
+
+    <div class="content analyzer-shell">
+      <div class="analyzer-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h3 style="margin:0; font-size:13px;">Analyze Message</h3>
+          <small style="color:#8499b5">Rule-based, offline detection · no data is stored</small>
+        </div>
+        <div class="textarea-wrapper">
+          <textarea id="message-input" placeholder="Paste email, SMS, WhatsApp, or any message text here…"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="analyze-btn" id="analyze-btn">Analyze Message</button>
+          <button class="clear-btn" id="clear-btn">Clear</button>
+        </div>
+        <div class="loading" id="analyze-loading">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span>Analyzing…</span>
+        </div>
+        <div id="analyze-error" class="error-msg"></div>
+        <div class="result-card" id="analyze-result">
+          <div class="result-header">
+            <div>
+              <span class="badge safe" id="result-badge">SAFE</span>
+              <span id="result-category" style="font-size:12px;color:var(--muted);margin-left:8px"></span>
+            </div>
+            <div class="risk-meter">
+              <div class="risk-score" id="result-score">0</div>
+              <div class="risk-label">Risk score</div>
+              <div class="risk-bar"><div class="risk-fill safe" id="result-fill"></div></div>
+            </div>
+          </div>
+          <div class="detail-grid">
+            <div class="detail-box">
+              <h4>Reasons</h4>
+              <ul id="result-reasons"></ul>
+            </div>
+            <div class="detail-box">
+              <h4>Suspicious keywords</h4>
+              <ul id="result-keywords"></ul>
+            </div>
+            <div class="detail-box" style="grid-column:span 2">
+              <h4>Suspicious URLs</h4>
+              <ul id="result-urls"></ul>
+            </div>
+            <div class="detail-box" style="grid-column:span 2">
+              <h4>Recommended actions</h4>
+              <div class="recommendations"><ul id="result-recommendations"></ul></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const messageInput = document.getElementById("message-input");
+const analyzeBtn = document.getElementById("analyze-btn");
+const clearBtn = document.getElementById("clear-btn");
+const analyzeLoading = document.getElementById("analyze-loading");
+const analyzeError = document.getElementById("analyze-error");
+const analyzeResult = document.getElementById("analyze-result");
+const resultBadge = document.getElementById("result-badge");
+const resultCategory = document.getElementById("result-category");
+const resultScore = document.getElementById("result-score");
+const resultFill = document.getElementById("result-fill");
+const resultReasons = document.getElementById("result-reasons");
+const resultKeywords = document.getElementById("result-keywords");
+const resultUrls = document.getElementById("result-urls");
+const resultRecommendations = document.getElementById("result-recommendations");
+
+function setAnalyzeLoading(loading) {
+  analyzeBtn.disabled = loading;
+  analyzeLoading.style.display = loading ? "flex" : "none";
+  analyzeError.style.display = "none";
+}
+
+function renderAnalysis(data) {
+  const status = data.status || "SAFE";
+  const score = Number(data.risk_score) || 0;
+  const badgeClass = "badge " + status.toLowerCase().replace(" ", "-");
+  resultBadge.className = badgeClass;
+  resultBadge.textContent = status;
+  resultCategory.textContent = data.category || "No Threat";
+  resultScore.textContent = score;
+  resultFill.className = "risk-fill " + status.toLowerCase().replace(" ", "-");
+  resultFill.style.width = Math.min(Math.max(score, 0), 100) + "%";
+
+  resultReasons.replaceChildren();
+  (data.reasons || []).forEach(r => {
+    const li = document.createElement("li");
+    li.textContent = r;
+    resultReasons.append(li);
+  });
+
+  resultKeywords.replaceChildren();
+  if ((data.suspicious_keywords || []).length) {
+    (data.suspicious_keywords).forEach(k => {
+      const li = document.createElement("li");
+      li.textContent = k;
+      resultKeywords.append(li);
+    });
+  } else {
+    const li = document.createElement("li");
+    li.textContent = "None detected";
+    li.style.color = "#5b718a";
+    resultKeywords.append(li);
+  }
+
+  resultUrls.replaceChildren();
+  if ((data.urls || []).length) {
+    (data.urls).forEach(u => {
+      const li = document.createElement("li");
+      li.className = "url-item";
+      li.textContent = u;
+      resultUrls.append(li);
+    });
+  } else {
+    const li = document.createElement("li");
+    li.textContent = "None found";
+    li.style.color = "#5b718a";
+    resultUrls.append(li);
+  }
+
+  resultRecommendations.replaceChildren();
+  (data.recommendations || []).forEach(rec => {
+    const li = document.createElement("li");
+    li.textContent = rec;
+    resultRecommendations.append(li);
+  });
+
+  analyzeResult.style.display = "block";
+}
+
+async function analyzeMessage() {
+  const text = (messageInput.value || "").trim();
+  if (!text) return;
+  setAnalyzeLoading(true);
+  try {
+    const response = await fetch("/api/analyze-message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text }),
+    });
+    if (!response.ok) {
+      const detail = (await response.json().catch(() => ({}))).detail || response.statusText;
+      analyzeError.textContent = "Analysis failed: " + detail;
+      analyzeError.style.display = "block";
+      return;
+    }
+    const data = await response.json();
+    renderAnalysis(data);
+  } catch (error) {
+    analyzeError.textContent = "Analysis failed: unable to reach the backend.";
+    analyzeError.style.display = "block";
+  } finally {
+    setAnalyzeLoading(false);
+  }
+}
+
+analyzeBtn.addEventListener("click", analyzeMessage);
+clearBtn.addEventListener("click", () => {
+  messageInput.value = "";
+  analyzeResult.style.display = "none";
+  analyzeError.style.display = "none";
+  setAnalyzeLoading(false);
+});
+messageInput.addEventListener("input", () => {
+  analyzeResult.style.display = "none";
+  analyzeError.style.display = "none";
+});
+</script>
+</body>
+</html>

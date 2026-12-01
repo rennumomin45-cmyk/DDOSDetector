@@ -17,8 +17,9 @@ from minimon.cli import (
     _run_pcap,
 )
 from minimon.collectors.netflow import NetFlowV5Listener
-from minimon.config import MinimonConfig, load_config
+from minimon.config import MinimonConfig, ThresholdConfig, load_config
 from minimon.detect import AttackDetector, DetectionEvent
+from minimon.ml_detect import FEATURE_NAMES
 from minimon.web.stream import EventStream, build_update
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,7 @@ class DashboardMonitor:
                     actions,
                     on_update=callback,
                     stop_event=self._stop_event,
+                    playback_speed=2.0,
                 )
             elif isinstance(self._source, NetFlowV5Listener):
                 _run_netflow(
@@ -156,3 +158,79 @@ class DashboardMonitor:
         timestamp: float,
     ) -> None:
         self.event_stream.publish(build_update(metrics, events, timestamp))
+
+    def get_config_snapshot(self) -> dict[str, object]:
+        """Return active runtime configuration and detector status for the UI."""
+        if self._runtime is None:
+            runtime_config = (
+                load_config(self.config_path) if self.config_path.exists() else None
+            )
+            thresholds = (
+                runtime_config.thresholds.model_dump()
+                if runtime_config is not None
+                else None
+            )
+        else:
+            runtime_config, _, detector, _ = self._runtime
+            thresholds = detector.thresholds.model_dump()
+
+        source_mode = (
+            "pcap"
+            if self.pcap is not None
+            else (
+                "netflow"
+                if self.netflow_port is not None
+                else (
+                    "sflow"
+                    if self.sflow_port is not None
+                    else (
+                        runtime_config.source
+                        if runtime_config is not None
+                        else "unknown"
+                    )
+                )
+            )
+        )
+        return {
+            "configured": runtime_config is not None,
+            "config_path": str(self.config_path),
+            "source": source_mode,
+            "interface": runtime_config.interface if runtime_config else None,
+            "monitored_networks": (
+                [str(net) for net in runtime_config.monitored_networks]
+                if runtime_config is not None
+                else []
+            ),
+            "ban_duration_seconds": (
+                runtime_config.ban_duration_seconds if runtime_config else None
+            ),
+            "thresholds": thresholds,
+            "actions": (
+                [
+                    {"name": action.name, "enabled": action.enabled}
+                    for action in runtime_config.actions
+                ]
+                if runtime_config is not None
+                else []
+            ),
+            "ml_detector": {
+                "enabled": False,
+                "status": "not_configured",
+                "model_type": "IsolationForest",
+                "feature_names": list(FEATURE_NAMES),
+                "note": (
+                    "Dashboard monitor runs threshold-based detection; pass "
+                    "--ml-baseline-pcap or --ml-model with `minimon run` for "
+                    "IsolationForest scoring."
+                ),
+            },
+        }
+
+    def update_thresholds(self, payload: dict[str, object]) -> dict[str, object]:
+        """Validate and apply updated thresholds to the active detector."""
+        validated = ThresholdConfig.model_validate(payload)
+        if self._runtime is not None:
+            _, _, detector, _ = self._runtime
+            detector.thresholds = validated
+            detector.consecutive_breaches = validated.consecutive_breaches
+        return validated.model_dump()

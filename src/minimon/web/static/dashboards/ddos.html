@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MINIMON | DDoS Monitoring</title>
+<link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div class="brand-text">
+          <div class="brand-name">MINIMON</div>
+          <div class="brand-sub">DDoS Defense</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="collapse-sidebar" title="Collapse sidebar">◀</button>
+      <button class="icon-btn" id="mobile-menu-btn" title="Menu">☰</button>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <ul class="nav-list">
+      <li><button class="nav-item" onclick="location.href='/dashboard'"><span class="nav-icon">◈</span><span>Overview</span></button></li>
+      <li><button class="nav-item active" data-view="live"><span class="nav-icon">⌁</span><span>Traffic Monitoring</span></button></li>
+      <li><button class="nav-item" onclick="location.href='/dashboard/messages'"><span class="nav-icon">✉</span><span>Message Analyzer</span></button></li>
+      <li><button class="nav-item" onclick="location.href='/dashboard/simulation'"><span class="nav-icon">⚔</span><span>Attack Simulation</span></button></li>
+    </ul>
+    <div class="sidebar-footer">
+      <div class="system-pill">
+        <span class="dot"></span><span id="system-status-text">Stream Offline</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="view-title">DDoS Monitoring</h1>
+        <p class="view-subtitle">Live packets-per-second, bandwidth, and flow-rate telemetry</p>
+      </div>
+      <div class="topbar-right">
+        <div class="status-badge" id="connection-badge">
+          <span class="dot"></span><span id="connection-text">Connecting</span>
+        </div>
+        <span class="last-updated" id="last-updated">Waiting for data…</span>
+      </div>
+      <div id="disconnect-banner" class="disconnect-banner" hidden></div>
+    </header>
+
+    <div class="content">
+      <div id="view-root"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initApp } from "/static/js/app.js";
+
+initApp(() => new EventSource("/api/stream"), "live");
+</script>
+</body>
+</html>

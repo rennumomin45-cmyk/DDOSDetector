@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THREAT-PULSE — Hear the attack before it lands</title>
+<meta name="description" content="AI-Based Real-Time Network Traffic Analysis and DoS/DDoS Attack Detection System. Defensive monitoring prototype by CSE (AI & ML), Jain College of Engineering and Research, Belagavi.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/landing.css">
+<noscript><style>#preloader,#curtain{display:none!important}.about-word{opacity:1!important}.scene-word{display:none!important}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="progress" aria-hidden="true"></div>
+<div id="ambient" aria-hidden="true"></div>
+<div id="cursor" aria-hidden="true"><span id="cursorLabel"></span></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div id="preloader" role="status" aria-label="Loading THREAT-PULSE">
+  <div class="pre-panel pre-top" aria-hidden="true"></div>
+  <div class="pre-panel pre-bottom" aria-hidden="true"></div>
+  <div class="pre-inner">
+    <svg class="pre-ecg" viewBox="0 0 300 60" aria-hidden="true"><path id="prePath" d="M0 30 H70 L85 30 L95 8 L110 52 L122 30 H180 L192 18 L205 42 L215 30 H300" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div class="pre-count"><span id="preNum">0</span>%</div>
+    <p class="pre-word">THREAT-PULSE</p>
+  </div>
+</div>
+
+<div id="curtain" aria-hidden="true"><div class="curtain-panel"></div></div>
+
+<header class="nav" aria-label="Primary">
+  <a class="brand" href="#heroScene" aria-label="THREAT-PULSE home"><span class="pulse-dot" aria-hidden="true"></span>THREAT-PULSE</a>
+  <nav aria-label="Sections">
+    <a href="#about">Overview</a>
+    <a href="#how">How it works</a>
+    <a href="#attacks">Attacks</a>
+    <a href="#preview">Dashboard</a>
+    <a href="#team">Team</a>
+  </nav>
+  <a class="btn magnetic launch-link" href="/login" data-cursor="LAUNCH">Launch Console</a>
+  <button id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">☰</button>
+</header>
+
+<div id="mobileMenu" aria-label="Mobile menu">
+  <button id="menuClose" type="button" aria-label="Close menu">✕</button>
+  <nav aria-label="Mobile sections">
+    <a href="#about">Overview</a>
+    <a href="#how">How it works</a>
+    <a href="#attacks">Attacks</a>
+    <a href="#preview">Dashboard</a>
+    <a href="#team">Team</a>
+    <a class="launch-link" href="/login">Launch Console</a>
+  </nav>
+</div>
+
+<nav id="dotNav" aria-label="Scene navigator">
+  <button type="button" data-target="#heroScene" aria-label="Go to hero scene"></button>
+  <button type="button" data-target="#about" aria-label="Go to overview"></button>
+  <button type="button" data-target="#how" aria-label="Go to how it thinks"></button>
+  <button type="button" data-target="#attacks" aria-label="Go to attack anatomy"></button>
+  <button type="button" data-target="#preview" aria-label="Go to live preview"></button>
+  <button type="button" data-target="#rules" aria-label="Go to rules of the pulse"></button>
+  <button type="button" data-target="#numbers" aria-label="Go to numbers"></button>
+  <button type="button" data-target="#team" aria-label="Go to team"></button>
+</nav>
+
+<main id="main">
+
+<!-- SCENES 1-3: hero + calm-before + pulse-detects share one pinned canvas -->
+<section id="heroScene" class="hero" aria-label="Introduction">
+  <canvas id="netCanvas" aria-hidden="true"></canvas>
+  <div id="redTint" aria-hidden="true"></div>
+  <div class="hero-content" id="heroContent">
+    <p class="eyebrow">AI-Based Real-Time Network Traffic Analysis &amp; DoS/DDoS Detection</p>
+    <h1 class="wordmark" id="wordmark" aria-label="THREAT-PULSE"><span class="wm-letter">T</span><span class="wm-letter">H</span><span class="wm-letter">R</span><span class="wm-letter">E</span><span class="wm-letter">A</span><span class="wm-letter">T</span><span class="wm-letter wm-dash">-</span><span class="wm-letter">P</span><span class="wm-letter">U</span><span class="wm-letter">L</span><span class="wm-letter">S</span><span class="wm-letter">E</span></h1>
+    <p class="tagline">Hear the attack before it lands.</p>
+    <div class="rotator" aria-live="polite"><span>We hear&nbsp;</span><span class="mask"><span id="rotWord">floods</span></span></div>
+    <svg id="heroEcg" viewBox="0 0 900 120" role="img" aria-label="Animated heartbeat line representing network pulse"><path id="ecgPath" d="M0 60 H180 L205 60 L225 15 L255 105 L275 60 H430 L455 38 L480 82 L500 60 H900" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div class="hero-cta">
+      <a class="btn big magnetic launch-link" href="/login" data-cursor="LAUNCH">Launch Console</a>
+      <a class="btn ghost magnetic" href="#how">How it works ↓</a>
+    </div>
+    <p class="hero-sub">A defensive SOC prototype that windows live traffic, classifies it with measured machine learning, confirms attacks over consecutive windows, and alerts — with evidence.</p>
+  </div>
+  <div class="scene-words" aria-hidden="true">
+    <p class="scene-word" data-word="0">Normal.</p>
+    <p class="scene-word" data-word="1">Spike.</p>
+    <p class="scene-word" data-word="2">Flood.</p>
+    <p class="scene-word danger" data-word="3">Under attack.</p>
+    <p class="scene-word detect" data-word="4">Detected in seconds.</p>
+  </div>
+  <a class="scroll-cue" href="#about" aria-label="Scroll to overview"><span>Scroll</span><span class="cue-line" aria-hidden="true"></span></a>
+</section>
+
+<!-- SCENE 4: ABOUT -->
+<section id="about" class="section about" aria-label="Overview">
+  <svg class="hex hex-a" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="rgba(245,158,11,.35)"><path d="M50 10 L90 32 L90 76 L50 98 L10 76 L10 32Z"/><path d="M120 40 L160 62 L160 106 L120 128 L80 106 L80 62Z"/></g></svg>
+  <svg class="hex hex-b" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="rgba(34,211,238,.3)"><path d="M50 10 L90 32 L90 76 L50 98 L10 76 L10 32Z"/><path d="M60 110 L100 132 L100 176 L60 198 L20 176 L20 132Z"/></g></svg>
+  <h2 class="kicker">Overview</h2>
+  <p id="aboutText" class="about-text">Every second, a network breathes — packets in, packets out. THREAT-PULSE listens to that rhythm in short windows, measures seven honest signals, and asks a trained model: is this a crowd, or is this a flood? Only when the evidence repeats does it raise its voice.</p>
+  <div class="about-grid">
+    <article class="card"><h3>Defensive by design</h3><p>Passive monitoring and advisory alerts only. The simulator fabricates feature windows — it never crafts or sends attack traffic.</p></article>
+    <article class="card"><h3>Evidence first</h3><p>Each alert carries confidence, top contributing features, source IPs, detection delay, and recommended precautions.</p></article>
+    <article class="card"><h3>Honest metrics</h3><p>Accuracy, recall and false-positive rate come from the real training run — never invented. See the Numbers section below.</p></article>
+  </div>
+</section>
+
+<!-- SCENE 5: HOW IT THINKS -->
+<section id="how" class="section how" aria-label="How it thinks">
+  <div class="how-head"><h2 class="kicker">How it thinks</h2><h3 class="h2">Six steps, every few seconds.</h3></div>
+  <div class="hwrap"><div class="htrack" id="htrack">
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-spin" cx="32" cy="32" r="22" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 6"/><circle cx="32" cy="32" r="9" fill="none" stroke="#22d3ee" stroke-width="3"/><circle class="pkt p1" cx="32" cy="10" r="3" fill="#22d3ee"/><circle class="pkt p2" cx="54" cy="32" r="3" fill="#22d3ee"/><circle class="pkt p3" cx="32" cy="54" r="3" fill="#22d3ee"/></svg>
+      <h4>1 · Capture</h4><p>Packets are observed passively — live via Scapy, simulated, or replayed from a file.</p>
+    </article>
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="26" width="44" height="26" fill="none" stroke="#22d3ee" stroke-width="3"/><path d="M10 39h44" stroke="#f59e0b" stroke-width="2"/><circle class="fall f1" cx="22" cy="6" r="3" fill="#f59e0b"/><circle class="fall f2" cx="32" cy="6" r="3" fill="#22d3ee"/><circle class="fall f3" cx="42" cy="6" r="3" fill="#f59e0b"/></svg>
+      <h4>2 · Window</h4><p>Traffic is sliced into 1–5 second windows so behaviour, not single packets, is judged.</p>
+    </article>
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><path class="bar b1" d="M14 52V34" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/><path class="bar b2" d="M27 52V20" stroke="#22d3ee" stroke-width="5" stroke-linecap="round"/><path class="bar b3" d="M40 52V40" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/><path class="bar b4" d="M53 52V27" stroke="#22d3ee" stroke-width="5" stroke-linecap="round"/></svg>
+      <h4>3 · Extract</h4><p>Seven feature groups: rates, size, SYN ratio, protocol shares, unique IPs and ports.</p>
+    </article>
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><path class="branch br1" d="M32 14 L16 30" stroke="#94a3b8" stroke-width="2"/><path class="branch br2" d="M32 14 L48 30" stroke="#94a3b8" stroke-width="2"/><path class="branch br3" d="M16 36 L10 50" stroke="#94a3b8" stroke-width="2"/><path class="branch br4" d="M16 36 L24 50" stroke="#94a3b8" stroke-width="2"/><circle cx="32" cy="12" r="5" fill="#22d3ee"/><circle cx="16" cy="33" r="5" fill="#f59e0b"/><circle cx="48" cy="33" r="5" fill="#f59e0b"/><circle cx="10" cy="53" r="4" fill="#34d399"/><circle cx="24" cy="53" r="4" fill="#f87171"/><circle cx="48" cy="53" r="4" fill="#34d399"/></svg>
+      <h4>4 · Classify</h4><p>Random Forest, Decision Tree and Logistic Regression are compared; the best measured model decides.</p>
+    </article>
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><path class="check c1" d="M8 22l5 5 9-10" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round"/><path class="check c2" d="M26 22l5 5 9-10" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round"/><path class="check c3" d="M44 22l5 5 9-10" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/><path d="M8 46h48" stroke="#94a3b8" stroke-width="2"/></svg>
+      <h4>5 · Confirm</h4><p>An attack must persist over consecutive windows before a HIGH alert — flash crowds stay calm.</p>
+    </article>
+    <article class="hcard">
+      <svg class="hsvg" viewBox="0 0 64 64" aria-hidden="true"><g class="bell"><path d="M32 10a15 15 0 0115 15c0 11 4 15 4 15H13s4-4 4-15A15 15 0 0132 10z" fill="none" stroke="#f87171" stroke-width="3"/><circle cx="32" cy="48" r="4" fill="#f59e0b"/></g></svg>
+      <h4>6 · Alert</h4><p>Severity, evidence and mitigation advice are pushed live to the console over WebSockets.</p>
+    </article>
+  </div></div>
+  <div class="hprogress" aria-hidden="true"><div class="hprogress-fill" id="hProgressFill"></div></div>
+</section>
+
+<!-- SCENE 6: ATTACK ANATOMY -->
+<section id="attacks" class="section attacks" aria-label="Attack anatomy">
+  <h2 class="kicker">Attack Anatomy</h2><h3 class="h2">Four floods. Four fingerprints.</h3>
+  <div class="stack">
+    <article class="acard">
+      <div><span class="atag">SYN Flood</span><h4>Half-open handshakes</h4>
+      <ul class="facts"><li>SYN ratio climbs toward 1.0</li><li>Many unique source IPs, tiny packets</li><li>Target ports collapse to one service</li></ul>
+      <p class="mit">Advice: SYN cookies, per-source rate limits, tuned backlog.</p></div>
+      <canvas class="viz" data-type="syn" width="320" height="160" aria-label="Visualization of SYN flood versus normal traffic"></canvas>
+    </article>
+    <article class="acard">
+      <div><span class="atag udp">UDP Flood</span><h4>Datagram deluge</h4>
+      <ul class="facts"><li>UDP share dominates the window</li><li>Bytes per second saturate the link</li><li>Scattered destination ports</li></ul>
+      <p class="mit">Advice: filter unused ports, rate-limit UDP at the edge.</p></div>
+      <canvas class="viz" data-type="udp" width="320" height="160" aria-label="Visualization of UDP flood versus normal traffic"></canvas>
+    </article>
+    <article class="acard">
+      <div><span class="atag icmp">ICMP Flood</span><h4>Ping storm</h4>
+      <ul class="facts"><li>ICMP share spikes sharply</li><li>Useful TCP/HTTP traffic collapses</li><li>Small uniform echo packets</li></ul>
+      <p class="mit">Advice: limit echo rate, filter ICMP at the perimeter.</p></div>
+      <canvas class="viz" data-type="icmp" width="320" height="160" aria-label="Visualization of ICMP flood versus normal traffic"></canvas>
+    </article>
+    <article class="acard">
+      <div><span class="atag http">HTTP Flood</span><h4>Application-layer pressure</h4>
+      <ul class="facts"><li>HTTP share and request rate climb</li><li>Packet sizes look deceptively normal</li><li>Few sources, heavy request volume</li></ul>
+      <p class="mit">Advice: WAF rules, per-IP rate limits, caching, challenges.</p></div>
+      <canvas class="viz" data-type="http" width="320" height="160" aria-label="Visualization of HTTP flood versus normal traffic"></canvas>
+    </article>
+  </div>
+</section>
+
+<!-- SCENE 7: LIVE CONSOLE PREVIEW -->
+<section id="preview" class="section preview" aria-label="Live console preview">
+  <h2 class="kicker">Live Preview</h2><h3 class="h2">Watch the pulse change.</h3>
+  <p class="muted">A scripted miniature of the real console — scroll to scrub through normal traffic, an attack signature, and recovery. Open the console for the live system.</p>
+  <div class="browser" id="browserFrame">
+    <div class="browser-bar" aria-hidden="true"><span class="bdot"></span><span class="bdot"></span><span class="bdot"></span><span class="burl">threat-pulse · console preview</span></div>
+    <div class="mini">
+      <div class="mini-head"><span id="miniState" class="state ok">NORMAL</span><span class="mini-kpi"><strong id="miniPps">120</strong> pps</span><span class="mini-kpi"><strong id="miniAlerts">0</strong> alerts</span><span class="mini-kpi"><strong id="miniDelay">—</strong> delay</span><span class="mini-dot" aria-hidden="true"></span></div>
+      <canvas id="miniChart" height="200" aria-label="Miniature traffic chart scrubbed by scroll"></canvas>
+      <div class="toasts" aria-live="polite">
+        <p class="toast" id="toast1">MEDIUM · SYN Flood suspected — confirming over consecutive windows…</p>
+        <p class="toast danger" id="toast2">HIGH · SYN Flood confirmed — evidence attached, mitigation advised.</p>
+        <p class="toast ok" id="toast3">Recovered · traffic back to baseline.</p>
+      </div>
+      <p id="miniMsg" class="muted">Baseline traffic. Model watching.</p>
+    </div>
+  </div>
+  <a class="btn magnetic launch-link" href="/login" data-cursor="LAUNCH">Open the real console →</a>
+</section>
+
+<!-- SCENE 8: RULES OF THE PULSE -->
+<section id="rules" class="section rules" aria-label="Rules of the pulse">
+  <h2 class="kicker">Rules of the Pulse</h2>
+  <div class="marquee" aria-hidden="true"><div class="mtrack" data-dir="1"><span>VIGILANCE · EVIDENCE · RESTRAINT · CLARITY · HONESTY ·&nbsp;</span><span>VIGILANCE · EVIDENCE · RESTRAINT · CLARITY · HONESTY ·&nbsp;</span></div></div>
+  <div class="marquee" aria-hidden="true"><div class="mtrack reverse" data-dir="-1"><span>HONESTY · CLARITY · RESTRAINT · EVIDENCE · VIGILANCE ·&nbsp;</span><span>HONESTY · CLARITY · RESTRAINT · EVIDENCE · VIGILANCE ·&nbsp;</span></div></div>
+  <ol class="rulelist">
+    <li class="rule"><span class="num">01</span><div><h4>Vigilance</h4><p>Watch continuously; judge in windows, not moments.</p></div></li>
+    <li class="rule"><span class="num">02</span><div><h4>Evidence</h4><p>Every alert shows its features, confidence and delay.</p></div></li>
+    <li class="rule"><span class="num">03</span><div><h4>Restraint</h4><p>Confirm over consecutive windows before shouting HIGH.</p></div></li>
+    <li class="rule"><span class="num">04</span><div><h4>Clarity</h4><p>Advisory mitigation an admin can act on — never silent blocking.</p></div></li>
+    <li class="rule"><span class="num">05</span><div><h4>Honesty</h4><p>Measured metrics only. Synthetic-data limits stated plainly.</p></div></li>
+  </ol>
+</section>
+
+<!-- SCENE 9: NUMBERS -->
+<section id="numbers" class="section numbers" aria-label="Numbers">
+  <h2 class="kicker">Numbers</h2><h3 class="h2">True by construction — and measured.</h3>
+  <div class="numgrid">
+    <div class="numcard"><span class="count" data-count="4">4</span><p>Attack classes detected</p></div>
+    <div class="numcard"><span class="count" data-count="7">7</span><p>Feature groups per window</p></div>
+    <div class="numcard"><span class="count" data-count="5">5</span><p>Max window length (seconds, 1–5)</p></div>
+    <div class="numcard"><span class="count" data-count="3">3</span><p>ML models compared</p></div>
+    <div class="numcard metric"><span id="mAcc">—</span><p>Selected-model accuracy · Measured on test set</p></div>
+    <div class="numcard metric"><span id="mRec">—</span><p>Recall · Measured on test set</p></div>
+    <div class="numcard metric"><span id="mFpr">—</span><p>False-positive rate · Measured on test set</p></div>
+    <div class="numcard metric"><span id="mModel">—</span><p>Selected model</p></div>
+  </div>
+  <p id="metricsNote" class="muted">Loading measured metrics from the trained model…</p>
+</section>
+
+<!-- SCENE 10: STACK + TEAM -->
+<section id="stack" class="section stacksec" aria-label="Tech stack">
+  <h2 class="kicker">Tech Stack</h2>
+  <div class="marquee"><div class="mtrack" data-dir="1"><span>Python · FastAPI · Scapy · scikit-learn · SQLite / MySQL · Chart.js · WebSockets · Uvicorn · SQLAlchemy · pandas ·&nbsp;</span><span>Python · FastAPI · Scapy · scikit-learn · SQLite / MySQL · Chart.js · WebSockets · Uvicorn · SQLAlchemy · pandas ·&nbsp;</span></div></div>
+</section>
+
+<section id="team" class="section team" aria-label="Team">
+  <h2 class="kicker">The Team</h2><h3 class="h2">Dept. of CSE (AI &amp; ML)</h3>
+  <p class="muted">Jain College of Engineering and Research, Belagavi · 5th-semester mini project</p>
+  <div class="teamgrid">
+    <article class="tcard" tabindex="0"><h4>Aditya Karennavar</h4><p class="trole">Team member</p><p class="thover">THREAT-PULSE project team, CSE (AI &amp; ML).</p></article>
+    <article class="tcard" tabindex="0"><h4>Shridhar Badiger</h4><p class="trole">Team member</p><p class="thover">THREAT-PULSE project team, CSE (AI &amp; ML).</p></article>
+    <article class="tcard" tabindex="0"><h4>Shrihari Rodda</h4><p class="trole">Team member</p><p class="thover">THREAT-PULSE project team, CSE (AI &amp; ML).</p></article>
+    <article class="tcard" tabindex="0"><h4>Mahammadrehan Momin</h4><p class="trole">Team member</p><p class="thover">THREAT-PULSE project team, CSE (AI &amp; ML).</p></article>
+    <article class="tcard guide" tabindex="0"><h4>Prof. Megha P. Patil</h4><p class="trole">Project Guide</p><p class="thover">Faculty guide for the THREAT-PULSE mini project.</p></article>
+    <article class="tcard guide" tabindex="0"><h4>Dr. Prakash K. Sonwalkar</h4><p class="trole">Head of Department</p><p class="thover">HOD, Dept. of CSE (AI &amp; ML).</p></article>
+  </div>
+</section>
+
+<section class="section ethics" aria-label="Ethical and safety boundary">
+  <h2 class="kicker">Ethical &amp; Safety Boundary</h2>
+  <p>THREAT-PULSE is a <strong>defensive monitoring and alerting prototype</strong>. It contains no code that generates or transmits attack traffic; its simulator only fabricates feature windows. Any real-world testing must be performed only on isolated networks or virtual machines owned by, or explicitly authorised for, the testing team. Mitigation output is advisory and requires administrator approval — the system never blocks traffic automatically.</p>
+</section>
+</main>
+
+<!-- SCENE 11: FOOTER CTA -->
+<footer aria-label="Footer">
+  <div class="foot-word" aria-hidden="true">THREAT-PULSE</div>
+  <a class="btn big magnetic launch-link" href="/login" data-cursor="LAUNCH">Launch Console</a>
+  <p>Jain College of Engineering and Research, Belagavi · Dept. of CSE (AI &amp; ML)</p>
+  <p class="muted">Defensive decision-support prototype; validate on your own network before production.</p>
+</footer>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script defer src="/static/js/landing.js"></script>
+</body></html>

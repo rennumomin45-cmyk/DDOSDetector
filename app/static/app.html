@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THREAT-PULSE Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="toasts" aria-live="polite"></div>
+<div id="curtain" aria-hidden="true"></div>
+
+<section id="loginView" class="login-wrap">
+  <form id="loginForm" class="login-card" aria-label="Sign in">
+    <div class="brand-lg">THREAT<span>-</span>PULSE</div>
+    <p class="muted">Hear the attack before it lands. Sign in to the defensive monitoring console.</p>
+    <p class="health-row"><span id="healthDot" class="health-dot" aria-hidden="true"></span><span id="healthText">Checking backend…</span></p>
+    <label>Username<input id="liUser" autocomplete="username" required></label>
+    <label>Password<input id="liPass" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit" id="loginBtn"><span class="spinner" hidden aria-hidden="true"></span><span class="btn-label">Sign in</span></button>
+    <button class="btn demo" type="button" id="demoLoginBtn" hidden>Continue as Demo Admin</button>
+    <p id="loginErr" class="err" role="alert"></p>
+    <div class="hint">Demo accounts — <code>admin / Admin@123</code> · <code>viewer / Viewer@123</code>. Change the default password after first sign-in.</div>
+    <a href="/">← Back to overview site</a>
+  </form>
+</section>
+
+<div id="appView" hidden>
+  <div id="pwNotice" class="pw-notice" hidden>
+    <strong>Change your default password.</strong> Your account still uses the seeded password.
+    <form id="pwForm"><input id="pwCur" type="password" placeholder="Current password" required aria-label="Current password"><input id="pwNew" type="password" placeholder="New password (min 8 chars)" required aria-label="New password"><button class="btn small" type="submit">Change password</button></form>
+  </div>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Console navigation">
+      <div class="brand">THREAT<span>-</span>PULSE</div>
+      <div class="who"><span id="whoUser">—</span> · <span id="whoRole">—</span></div>
+      <nav id="sideNav">
+        <button data-page="overview" class="active">Overview</button>
+        <button data-page="live">Live Traffic Monitor</button>
+        <button data-page="detection">DDoS Detection</button>
+        <button data-page="alerts">Attack Alerts</button>
+        <button data-page="analysis">Traffic Analysis</button>
+        <button data-page="history">Attack History</button>
+        <button data-page="model">ML Model Evaluation</button>
+        <button data-page="lab">Lab Controller</button>
+        <button data-page="settings">Settings &amp; Users</button>
+      </nav>
+      <div class="side-tools">
+        <button id="themeBtn" class="btn ghost small">Toggle light/dark</button>
+        <label class="check"><input type="checkbox" id="soundToggle"> Alert sound ping</label>
+        <button id="logoutBtn" class="btn ghost small">Sign out</button>
+      </div>
+      <p class="side-ethics">Defensive only: advisory alerts, no automatic blocking. Test only on authorised, isolated networks.</p>
+    </aside>
+
+    <main id="main" class="main">
+      <header class="topbar"><h1 id="pageTitle">Overview</h1><div class="top-status"><span id="wsState" class="badge">connecting…</span><span id="modeBadge" class="badge">—</span><span id="scenarioBadge" class="badge">—</span></div></header>
+      <p id="liveNotice" class="notice" hidden></p>
+
+      <section class="page" id="page-overview">
+        <div id="statusBanner" class="banner ok" role="status">NORMAL — traffic within expected behaviour</div>
+        <div class="kpis">
+          <div class="kpi"><span id="kPps">—</span><p>Packets / sec</p></div>
+          <div class="kpi"><span id="kBps">—</span><p>Bytes / sec</p></div>
+          <div class="kpi"><span id="kTotal">—</span><p>Total packets</p></div>
+          <div class="kpi"><span id="kAttacks">—</span><p>Detected attacks</p></div>
+          <div class="kpi"><span id="kDelay">—</span><p>Avg detection delay</p></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h2>Live traffic (pps / Bps)</h2><canvas id="ovChart" height="200" aria-label="Live packets and bytes per second chart"></canvas><p class="chart-fallback muted" hidden>Chart library unavailable — numeric KPIs above remain live.</p></div>
+          <div class="panel"><h2>Protocol distribution</h2><canvas id="protoChart" height="200" aria-label="Protocol distribution chart"></canvas></div>
+        </div>
+        <div class="panel"><h2>Recent alerts</h2><ul id="recentAlerts" class="feed"></ul></div>
+      </section>
+
+      <section class="page" id="page-live" hidden>
+        <div class="panel"><h2>Rolling windows</h2><div class="tablewrap"><table><thead><tr><th>Time</th><th>pps</th><th>Bps</th><th>Avg size</th><th>SYN ratio</th><th>Src IPs</th><th>Dst ports</th><th>Source</th></tr></thead><tbody id="winBody"></tbody></table></div></div>
+        <div class="panel"><h2>Selected window feature vector</h2><p class="muted">Select a row above to inspect its seven feature groups.</p><div id="featureView" class="feature-grid">No window selected yet.</div></div>
+      </section>
+
+      <section class="page" id="page-detection" hidden>
+        <div class="tiles">
+          <div class="tile" data-attack="SYN Flood"><h3>SYN Flood</h3><p class="tile-state">clear</p></div>
+          <div class="tile" data-attack="UDP Flood"><h3>UDP Flood</h3><p class="tile-state">clear</p></div>
+          <div class="tile" data-attack="ICMP Flood"><h3>ICMP Flood</h3><p class="tile-state">clear</p></div>
+          <div class="tile" data-attack="HTTP Flood"><h3>HTTP Flood</h3><p class="tile-state">clear</p></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h2>Consecutive-window verification</h2><div id="timeline" class="timeline"></div>
+          <h3>Confidence</h3><div class="meter" role="meter" aria-label="Detection confidence"><div id="confBar"></div></div><p id="confText" class="muted">—</p>
+          <h3>Top contributing features</h3><div id="featBars"></div></div>
+          <div class="panel"><h2>Recommended mitigation (advisory)</h2><p id="mitTitle" class="muted">No active alert.</p><ul id="mitList"></ul><p class="muted">Mitigation is advisory only and requires administrator approval. THREAT-PULSE never blocks traffic automatically.</p></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-alerts" hidden>
+        <div class="panel"><h2>Alert queue</h2>
+          <div class="filters"><label>Status<select id="fStatus"><option value="">All</option><option>New</option><option>Acknowledged</option><option>Resolved</option></select></label>
+          <label>Severity<select id="fSev"><option value="">All</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+          <label>Search<input id="fQ" placeholder="attack, IP…"></label><button id="fApply" class="btn small">Filter</button></div>
+          <div class="tablewrap"><table><thead><tr><th>Time</th><th>Attack</th><th>Severity</th><th>Status</th><th>Confidence</th><th>pps</th><th>Delay</th><th>Actions</th></tr></thead><tbody id="alertBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-analysis" hidden>
+        <div class="panel"><h2>Protocol shares over time</h2><canvas id="anaChart" height="200" aria-label="Protocol shares over time chart"></canvas></div>
+        <div class="grid2"><div class="panel"><h2>Top targeted ports</h2><ul id="topPorts" class="feed"></ul></div>
+        <div class="panel"><h2>Top talkers</h2><ul id="topTalkers" class="feed"></ul></div></div>
+        <div class="panel"><h2>Window feature summary (latest window)</h2><div id="summaryView" class="feature-grid">Waiting for windows…</div></div>
+      </section>
+
+      <section class="page" id="page-history" hidden>
+        <div class="panel"><h2>Attack history</h2>
+          <div class="filters"><button id="expAlerts" class="btn small">Export alerts CSV</button><button id="expDet" class="btn small">Export detections CSV</button><button id="expPdf" class="btn small">Export PDF report</button></div>
+          <div class="tablewrap"><table><thead><tr><th>Time</th><th>Attack</th><th>Severity</th><th>Status</th><th>Confidence</th><th>pps</th><th>Top sources</th></tr></thead><tbody id="histBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-model" hidden>
+        <div class="panel"><h2>Model comparison <span id="selBadge" class="badge"></span></h2><p id="modelMeta" class="muted">Loading…</p>
+          <div class="tablewrap"><table><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th><th>Latency (ms)</th></tr></thead><tbody id="modelBody"></tbody></table></div>
+          <p id="modelLimit" class="muted"></p>
+          <button id="retrainBtn" class="btn">Retrain model</button> <span id="retrainMsg" class="muted" role="status"></span>
+        </div>
+        <div class="grid2"><div class="panel"><h2>Confusion matrix (selected model)</h2><div id="cmWrap" class="tablewrap">—</div></div>
+        <div class="panel"><h2>Feature importances</h2><div id="impBars"></div></div></div>
+      </section>
+
+      <section class="page" id="page-lab" hidden>
+        <div class="panel"><h2>Lab Scenario Controller</h2><p id="labNote" class="muted">Simulation fabricates feature windows only — no attack packets are ever sent.</p>
+          <div class="btnrow">
+            <button class="btn scen" data-s="normal">Start Normal</button><button class="btn scen danger" data-s="syn">Trigger SYN</button><button class="btn scen danger" data-s="udp">Trigger UDP</button><button class="btn scen danger" data-s="icmp">Trigger ICMP</button><button class="btn scen danger" data-s="http">Trigger HTTP</button><button class="btn scen" data-s="spike">Legit Spike</button><button class="btn scen ghost" data-s="stop">Stop</button>
+          </div>
+          <div class="btnrow"><button id="demoBtn" class="btn">▶ Demo Mode (90s story)</button><button id="demoStop" class="btn ghost">Stop demo</button><span id="demoState" class="muted"></span></div>
+        </div>
+        <div class="panel"><h2>Detection settings</h2>
+          <label>Window length: <span id="winVal">3</span>s <input type="range" id="winRange" min="1" max="5" step="1" value="3"></label>
+          <label>Consecutive windows N: <span id="nVal">3</span> <input type="range" id="nRange" min="1" max="6" step="1" value="3"></label>
+          <label>Mode<select id="modeSel"><option value="simulation">Simulation</option><option value="live">Live capture (Scapy)</option><option value="replay">Replay</option></select></label>
+          <label>Interface<select id="ifaceSel"></select></label><p id="ifaceNotice" class="muted"></p>
+          <label>Replay speed<input type="number" id="replaySpeed" min="0.25" max="10" step="0.25" value="1"></label>
+          <button id="saveSettings" class="btn">Apply settings</button>
+          <h3>Replay upload (CSV windows)</h3><input type="file" id="replayFile" accept=".csv,.pcap"><button id="replayBtn" class="btn small">Upload &amp; replay</button>
+        </div>
+      </section>
+
+      <section class="page" id="page-settings" hidden>
+        <div class="panel"><h2>Settings</h2><p class="muted">Window, confirmation and mode are managed in the Lab Controller and saved via the settings API.</p><button id="gotoLab" class="btn small">Open Lab Controller</button></div>
+        <div class="panel"><h2>Users</h2><ul id="userList" class="feed"></ul>
+          <form id="userForm"><input id="nuName" placeholder="Username" required aria-label="New username"><input id="nuPass" type="password" placeholder="Password" required aria-label="New user password"><select id="nuRole" aria-label="Role"><option>viewer</option><option>admin</option></select><button class="btn small" type="submit">Create user</button></form>
+        </div>
+        <div class="panel"><h2>Change my password</h2><form id="pwForm2"><input id="pwCur2" type="password" placeholder="Current password" required><input id="pwNew2" type="password" placeholder="New password" required><button class="btn small" type="submit">Change password</button></form></div>
+      </section>
+
+      <footer class="dash-foot">Ethical &amp; Safety Boundary: THREAT-PULSE is a defensive monitoring prototype. It never generates attack traffic; the simulator only fabricates feature windows. Test only on isolated networks/VMs you own or are authorised to test. · Jain College of Engineering and Research, Belagavi — CSE (AI &amp; ML)</footer>
+    </main>
+  </div>
+</div>
+
+<div id="drawer" class="drawer" hidden role="dialog" aria-label="Alert details">
+  <button id="drawerClose" class="btn small ghost">Close ✕</button><div id="drawerBody"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/static/js/dashboard.js"></script>
+</body></html>

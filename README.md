@@ -1,297 +1,297 @@
-# minimon
+# THREAT-PULSE
 
-Small Python network monitor that turns packet and flow data into explainable
-per-host anomaly events.
+**Hear the attack before it lands.**
 
-[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+AI-Based Real-Time Network Traffic Analysis and DoS/DDoS Attack Detection System
 
-## Why I built this
+THREAT-PULSE is a defensive monitoring and alerting prototype that watches network traffic in short time windows, classifies each window with a machine-learning model, confirms attacks across consecutive windows, and raises severity-ranked alerts with recommended precautions. It is a decision-support tool for a human operator: it never blocks traffic automatically and never generates attack traffic.
 
-I wanted a compact way to explore the full path from packet capture to
-aggregation, anomaly detection, and response. Minimon keeps those stages
-separate so they can be replayed, tested, and compared without needing a live
-network for development.
+## Project context
 
-## Features
+- **Course:** 5th-semester mini project, Department of CSE (AI & ML)
+- **Institution:** Jain College of Engineering and Research, Belagavi
+- **Team:** Aditya Karennavar, Shridhar Badiger, Shrihari Rodda, Mahammadrehan Momin
+- **Guide:** Prof. Megha P. Patil
+- **HOD:** Dr. Prakash K. Sonwalkar
 
-- Read pcap files or capture live traffic; ingest NetFlow v5 and sFlow v5.
-- Aggregate monitored destinations into one-second packet, bandwidth, flow,
-  SYN, source-IP, packet-size, and protocol metrics.
-- Detect sustained threshold breaches and classify common flood patterns.
-- Optionally train an IsolationForest on a benign pcap and score live windows.
-- Log, invoke a script, send a webhook, or opt in to temporary nftables drops.
-- Export top-host and attack metrics to Prometheus; includes a Grafana dashboard.
-- Analyze emails, SMS, and messages for phishing, scam, and social-engineering
-  indicators with the Message Threat Analyzer (offline, rule-based; no API keys).
+## What it does
+
+1. **Collects traffic** from one of three switchable sources: a built-in simulation engine (default), passive live capture with Scapy, or replay of an uploaded CSV/PCAP.
+2. **Aggregates packets into time windows** (configurable 1–5 seconds, default 3 seconds) and extracts 7 grouped features per window: packets/sec, bytes/sec, average packet size, SYN ratio, protocol distribution (TCP/UDP/ICMP/HTTP shares), unique source IPs, and unique destination ports — 10 numeric values in total.
+3. **Classifies each window** into one of six classes: Normal, SYN Flood, UDP Flood, ICMP Flood, HTTP Flood, or Legitimate Spike (a flash crowd that is high-volume but benign).
+4. **Confirms attacks over consecutive windows** before raising a HIGH alert, which suppresses one-window noise and measures detection delay live.
+5. **Pushes results to the dashboard in real time** over WebSockets and stores windows, detections, alerts, model metrics, and an audit log in SQLite (or MySQL).
+6. **Recommends precautions per attack type** (for example SYN cookies for SYN floods, WAF rate limiting for HTTP floods). Mitigation is advisory and admin-approved only.
+
+The ML pipeline compares Random Forest, Decision Tree, and Logistic Regression with stratified splits, 5-fold cross-validation, and hyperparameter search, then selects the best model by high recall, low false-positive rate, and fast inference. All metrics shown in the UI come from the actual training run — nothing is hard-coded.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    config[config.yaml] --> cli[CLI]
-
-    subgraph Inputs
-        pcap[Pcap replay]
-        live[Live interface]
-        netflow[NetFlow v5]
-        sflow[sFlow v5]
+    subgraph Sources["Traffic sources (switchable)"]
+        SIM["Simulation engine<br/>(feature windows only)"]
+        LIVE["Live capture<br/>Scapy AsyncSniffer (passive)"]
+        REPLAY["Replay<br/>CSV / PCAP upload"]
     end
 
-    pcap --> records[Packet records]
-    live --> records
-    netflow --> records
-    sflow --> records
-    records --> aggregate[One-second host aggregation]
-    aggregate --> threshold[Threshold detector]
-    aggregate --> isolation[Optional IsolationForest]
-    baseline[Benign baseline pcap] --> isolation
-    threshold --> dispatch[Event dispatch and deduplication]
-    isolation --> dispatch
-    dispatch --> actions[Actions]
-    dispatch --> metrics[Prometheus]
-    metrics --> grafana[Grafana dashboard]
-    cli --> pcap
-    cli --> live
-    cli --> netflow
-    cli --> sflow
-    cli --> aggregate
+    subgraph Backend["FastAPI backend"]
+        FEAT["Feature extraction<br/>7 grouped features / window"]
+        DET["Detector<br/>ML classify + consecutive-window confirm"]
+        ALERT["Alert engine<br/>severity + precautions"]
+        WS["WebSocket /ws/live"]
+        API["REST API + JWT auth"]
+    end
+
+    subgraph Storage["Storage"]
+        DB[("SQLite default<br/>MySQL optional")]
+        MODEL["Trained model<br/>joblib + metrics JSON"]
+    end
+
+    subgraph Frontend["Browser"]
+        LAND["Landing page /"]
+        DASH["SOC dashboard /app"]
+    end
+
+    SIM --> FEAT
+    LIVE --> FEAT
+    REPLAY --> FEAT
+    FEAT --> DET
+    MODEL --> DET
+    DET --> ALERT
+    DET --> DB
+    ALERT --> DB
+    DET --> WS
+    ALERT --> WS
+    API --> DB
+    WS --> DASH
+    API --> DASH
+    API --> LAND
 ```
 
-## Quickstart
+## Quick start
 
-With Python 3.11+ installed, the synthetic capture and replay take under two
-minutes once dependencies are available. First-time package downloads depend
-on network speed; offline replay needs no capture privileges.
+Requirements: Python 3.10 or newer. No Docker, no external services, no administrator rights for the default simulation mode.
 
-```console
-python -m pip install -e .
-# Windows PowerShell
-python scripts\generate_pcap.py --output demo.pcap --syn-count 4000
-# macOS/Linux
-python scripts/generate_pcap.py --output demo.pcap --syn-count 4000
+### Windows (recommended)
+
+1. Unzip `threat-pulse.zip` and open the `threat-pulse` folder.
+2. Double-click `run.bat` (or run it from a terminal in that folder).
+3. Your browser opens at <http://localhost:8000>. Click **Launch Console** and sign in.
+
+`run.bat` creates a virtual environment, installs pinned dependencies, trains the model if no saved model exists, seeds the database, starts the server, and opens the browser.
+
+### Linux / macOS
+
+```bash
+unzip threat-pulse.zip
+cd threat-pulse
+chmod +x run.sh
+./run.sh
 ```
 
-Save this as `demo.yaml`:
+Then open <http://localhost:8000>.
 
-```yaml
-interface: demo
-source: pcap
-monitored_networks:
-  - 203.0.113.0/24
-thresholds:
-  packets_per_second_per_host: 100
-  megabits_per_second_per_host: 1000
-  flows_per_second_per_host: 10000
-ban_duration_seconds: 30
-actions:
-  - name: log
-    settings:
-      level: warning
+### Default logins
+
+| Username | Password   | Role   |
+|----------|------------|--------|
+| `admin`  | `Admin@123`  | Admin  |
+| `viewer` | `Viewer@123` | Viewer |
+
+> **Change the default passwords immediately after first login.** The dashboard shows a change-password notice while defaults are in use. Default credentials are for local demonstration only and must never be used on a shared or production network.
+
+The login page shows a live **Backend online/offline** indicator. When `DEMO_MODE=true` (the default), it also shows a one-click **Continue as Demo Admin** button that signs in with the seeded admin account — set `DEMO_MODE=false` in `.env` to hide it. The login page is served at both `/app` and `/login`.
+
+To verify the whole login/API/WebSocket path without a browser, run the self-test:
+
+```bash
+python scripts/selftest.py
 ```
 
-Replay the generated capture:
+It starts the app in-process against a throwaway database and prints PASS/FAIL for health, login (good and bad password), session lookup, status, the WebSocket hello, model metrics, and page serving.
 
-```console
-python -m minimon.cli run --config demo.yaml --pcap demo.pcap
+### VS Code
+
+Open the project folder in VS Code and press **F5**. The bundled `.vscode/launch.json` starts the server with the project virtual environment, and `.vscode/tasks.json` provides setup and test tasks.
+
+### Manual steps (any platform)
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python ml/generate_dataset.py
+python ml/train.py
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-The generator writes packets to disk; it does not transmit traffic. A confirmed
-event is printed to the console and appears as a structured log record:
+If the saved model file is missing, the application trains one automatically on startup, so the manual training steps are optional.
+
+## Demo script (for the viva)
+
+### One-click Demo Mode
+
+Sign in as `admin`, open the dashboard, and press **Demo Mode**. A scripted 90-second story runs without manual steps:
+
+1. Normal traffic establishes the baseline.
+2. A SYN flood begins; the banner switches to UNDER ATTACK, a HIGH alert appears after consecutive-window confirmation, and the mitigation panel shows SYN-specific precautions.
+3. The attack stops and the system recovers to NORMAL.
+4. A UDP flood is detected and alerted.
+5. A legitimate flash-crowd spike occurs and is correctly **not** flagged as an attack — the key false-positive demonstration.
+
+### Manual scenario walkthrough
+
+1. Open **Lab Controller** and start **Normal**. Point out the baseline pps/Bps chart and the Normal classification.
+2. Trigger **SYN Flood**. Watch the consecutive-window timeline (T-3, T-2, T-1, T) fill before the HIGH alert fires; note the detection delay and the top contributing features.
+3. Open the alert in **Attack Alerts**, read the recommended precautions, then acknowledge and resolve it.
+4. Trigger **Legit Spike**. Show that high volume alone does not raise an attack alert.
+5. Open **ML Model Evaluation** and walk through the real Random Forest / Decision Tree / Logistic Regression comparison, confusion matrix, and feature importances.
+6. Export the alert history as CSV or PDF from **Attack History**.
+
+## Switching to MySQL
+
+SQLite is the zero-setup default. To use MySQL:
+
+1. Install MySQL Server and open MySQL Workbench.
+2. Run `schema.sql` in Workbench to create the `threat_pulse` database and tables.
+3. Copy `.env.example` to `.env` and set:
+
+```ini
+DB_BACKEND=mysql
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=threat_pulse
+MYSQL_PASSWORD=your-password
+MYSQL_DATABASE=threat_pulse
+```
+
+4. Restart the application. SQLAlchemy uses the same models against MySQL; no code changes are needed.
+
+## Enabling live capture
+
+Live mode passively sniffs real packets with Scapy. It never injects or crafts packets.
+
+1. Install [Npcap](https://npcap.com/) (Windows) and run the terminal or VS Code as Administrator. On Linux, run with the privileges your distribution requires for packet capture.
+2. Set `APP_MODE=live` and `CAPTURE_INTERFACE=<interface name>` in `.env`, or switch the mode and interface from the dashboard Lab Controller.
+3. If Npcap or privileges are missing, the application falls back to simulation automatically and shows a clear notice in the UI instead of crashing.
+
+## Using real CICDDoS2019 / CICIDS2017 data
+
+The bundled dataset is synthetic (see the honesty note below). To train on real benchmark data:
+
+1. Download CICDDoS2019 or CICIDS2017 CSV files from the Canadian Institute for Cybersecurity.
+2. Drop the CSV files into `data/raw/`.
+3. Convert them into the 7-feature window format:
+
+```bash
+python ml/prepare_cic_dataset.py
+python ml/train.py
+```
+
+The preparation script maps the benchmark flow records into the same window features the detector uses, so the rest of the pipeline is unchanged.
+
+## ML honesty note
+
+The default dataset is generated by `ml/generate_dataset.py`: a statistically realistic synthetic window-level dataset with noise, overlapping class distributions, class imbalance, and hard negatives such as flash crowds. Metrics measured on it demonstrate that the pipeline learns and separates the modeled behaviours; they are **not** evidence of accuracy on a real production network. Real traffic drifts, attacks evolve, and benchmark results on CICDDoS2019 still differ from a live deployment. Every number in the UI is read from the actual training run (`/api/model/metrics`); if no training run exists, the UI says so instead of showing invented values. See `docs/VIVA_QA.md` for the limitations discussion.
+
+## API reference
+
+| Method | Endpoint | Role | Purpose |
+|--------|----------|------|---------|
+| GET | `/health` | Public | Service status, model loaded, current mode |
+| POST | `/api/auth/login` | Public | Sign in; returns JWT access token |
+| GET | `/api/auth/me` | Any signed-in | Current user identity |
+| GET | `/api/status` | Any signed-in | Live system status summary |
+| GET | `/api/windows` | Any signed-in | Recent traffic windows |
+| GET | `/api/detections` | Any signed-in | Detection history |
+| GET | `/api/alerts` | Any signed-in | Alerts (filterable) |
+| POST | `/api/alerts/{id}/ack` | Any signed-in | Acknowledge an alert |
+| POST | `/api/alerts/{id}/resolve` | Any signed-in | Resolve an alert |
+| GET | `/api/model/metrics` | Any signed-in | Real metrics from the latest training run |
+| GET | `/api/model/comparison` | Any signed-in | Random Forest / Decision Tree / Logistic Regression comparison |
+| POST | `/api/model/retrain` | Admin | Retrain in a background task |
+| POST | `/api/scenario/{name}` | Admin | Start/stop a lab scenario |
+| PUT | `/api/settings` | Admin | Update settings (window seconds validated 1–5) |
+| GET | `/api/export/alerts.csv` | Any signed-in | Export alerts as CSV |
+| GET | `/api/export/report.pdf` | Any signed-in | Export PDF report |
+| WS | `/ws/live` | Any signed-in | Real-time windows, predictions, and alerts |
+
+## Project structure
 
 ```text
-WARNING:minimon.actions:{"action":"log","dry_run":true,"event":{"ip":"203.0.113.10","rates":{"flows_per_second":1001.0,"megabits_per_second":0.432432,"packets_per_second":1001.0,"protocol_counts":{"TCP":1001},"syn_count":1001},"timestamp":1700000003,"type":"syn_flood"}}
+threat-pulse/
+|-- app/
+|   |-- main.py            FastAPI application entry point
+|   |-- api/               REST and WebSocket routes
+|   |-- core/              Config, security, database session
+|   |-- services/          Capture, features, detector, alerts, simulator
+|   |-- models/            SQLAlchemy tables
+|   |-- schemas/           Pydantic request/response schemas
+|   `-- static/            Landing page and dashboard (HTML/CSS/JS, CDN libraries)
+|-- ml/
+|   |-- generate_dataset.py    Synthetic window dataset generator
+|   |-- prepare_cic_dataset.py CICDDoS2019/CICIDS2017 converter
+|   `-- train.py               Training, evaluation, model selection
+|-- data/
+|   `-- raw/               Drop real benchmark CSVs here
+|-- models/                Saved model and metrics from training runs
+|-- docs/                  Architecture, test plan, viva Q&A
+|-- tests/                 Pytest suite
+|-- .vscode/               F5 launch and task configuration
+|-- .env.example           Configuration template
+|-- schema.sql             MySQL schema for MySQL Workbench
+|-- requirements.txt       Pinned Python dependencies
+|-- run.bat                Windows one-click start
+`-- run.sh                 Linux/macOS one-click start
 ```
 
-Start the web dashboard with the same configuration:
+## Configuration
 
-```console
-minimon serve --config demo.yaml --pcap demo.pcap
-```
+Copy `.env.example` to `.env` to override defaults. Key variables:
 
-Open `http://127.0.0.1:8000`. The dashboard streams one-second host snapshots
-and detector events over Server-Sent Events. The server binds to localhost by
-default; it has no authentication, so only bind it to a trusted interface.
-Use `--pcap demo.pcap` to stream a file, or `--netflow-port` / `--sflow-port`
-to select a flow collector.
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `APP_MODE` | `simulation` | `simulation`, `live`, or `replay` |
+| `WINDOW_SECONDS` | `3` | Traffic window length (1–5) |
+| `CONSECUTIVE_N` | `3` | Windows required to confirm a HIGH alert |
+| `DB_BACKEND` | `sqlite` | `sqlite` or `mysql` |
+| `DATABASE_URL` | SQLite file | Full SQLAlchemy URL (overrides backend settings) |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | — | MySQL connection (when `DB_BACKEND=mysql`) |
+| `JWT_SECRET` | change me | Secret used to sign JWTs — set a long random value |
+| `CAPTURE_INTERFACE` | auto | Network interface for live capture |
+| `DEMO_MODE` | `true` | Shows the one-click Demo Admin button on the login page |
+| `ALERT_WEBHOOK_URL` | empty (off) | Optional webhook for new HIGH alerts |
+| `SMTP_*` | empty (off) | Optional email alert settings |
 
-## Configuration reference
+Never commit a real `.env` file or real secrets to version control.
 
-| Setting | Meaning |
-| --- | --- |
-| `interface` | Live-capture interface; required but unused for pcap replay. |
-| `source` | `live` (default), `pcap`, or `netflow`. Use `--sflow-port` for sFlow. |
-| `monitored_networks` | Destination CIDRs included in aggregation. |
-| `thresholds` | Per-host packet, Mbps, and flow limits; optional `consecutive_breaches` confirmation count (default: `3`). |
-| `thresholds.consecutive_breaches` | Number of consecutive one-second threshold breaches required before confirming an attack; defaults to `3`. |
-| `thresholds.syn_ratio_threshold_per_host` | Optional per-host SYN share limit in `[0, 1]`; unset by default. When set, a higher SYN-to-packet ratio counts as a breach. |
-| `ban_duration_seconds` | Duration for temporary nftables blocks. |
-| `actions` | Array of actions with `name`, optional `enabled`, and `settings`. |
+## Limitations
 
-Action settings include `log.level`, `script.script`, `webhook.url`, and
-nftables `enforce`, `allowlist`, and `max_rules`.
+- Detection quality is bounded by the training data. The synthetic dataset models known flood behaviours; novel or low-rate attacks may not match it.
+- Window-level features detect volumetric floods well but cannot see payload-level attacks (for example SQL injection inside otherwise normal HTTP traffic).
+- A 3-second window plus 3-window confirmation trades a few seconds of detection delay for far fewer false alarms.
+- Encrypted traffic limits HTTP feature quality in live mode; the HTTP share relies on ports and flow behaviour, not payload inspection.
+- This is a monitoring prototype, not a firewall. It recommends precautions; a human or a separate enforcement system must act on them.
 
-Supported actions are `log`, `script`, `webhook`, and `nftables` (`firewall` is
-an alias). Enforcement is disabled unless `enforce: true`; nftables settings
-also support an IP/CIDR `allowlist` and `max_rules`. Collectors bind to
-`127.0.0.1` by default; remote exporters require `--netflow-address` or
-`--sflow-address` and suitable network filtering. `--netflow-port` and
-`--sflow-port` select listener ports.
+## Ethical & Safety Boundary
 
-For ML training, install `python -m pip install -e ".[ml]"`, then pass
-`--ml-baseline-pcap benign.pcap --ml-model model.joblib`. A saved model can be
-loaded with `--ml-model` alone. See
-[`notebooks/detector_comparison.ipynb`](notebooks/detector_comparison.ipynb)
-for a synthetic precision/recall comparison.
+THREAT-PULSE is a **defensive decision-support prototype**. The simulation engine fabricates feature windows only — it never crafts or transmits attack packets. Live mode is passive sniffing only, with no packet injection. Mitigation advice is advisory; the system takes no automatic blocking action.
 
-## Message Threat Analyzer
+Any real testing must be performed only on isolated networks or virtual machines that you own or are explicitly authorized to test. Never point capture or replay tooling at networks you do not own or have written permission to assess. Validate the system on your own network before any production use.
 
-The dashboard includes a **Message Threat Analyzer** (sidebar tab: "Message
-Analyzer") that lets you paste email, SMS, WhatsApp, or any free-form text and
-check it for phishing, scam, spam, and social-engineering indicators.
+## Troubleshooting
 
-### Backend endpoint
+- **Port 8000 already in use:** stop the other process, or start manually with a different port: `python -m uvicorn app.main:app --port 8001`, then open that port in the browser.
+- **PowerShell execution policy blocks scripts:** `run.bat` works from File Explorer or `cmd`. In PowerShell, run `Set-ExecutionPolicy -Scope Process Bypass` for the session, or activate the venv with `.venv\Scripts\activate.bat`.
+- **Model missing or stale:** delete the saved model in `models/` and restart (the app retrains), run `python ml/train.py` manually, or use the admin **Retrain model** button in ML Model Evaluation.
+- **Live capture unavailable:** install Npcap, run as Administrator, and confirm the interface name in Settings. The UI notice explains the fallback to simulation.
+- **Login fails after database changes:** the seeded users are created on first startup against an empty database. Delete the local SQLite file to reseed, then sign in and change the default passwords.
+- **Login page stuck or "Server not reachable":** check the backend health dot on the login page and the server terminal (every login attempt is logged there). Confirm the server is running on port 8000, then run `python scripts/selftest.py` — if all checks pass, hard-refresh the browser (Ctrl+F5) to drop cached assets. "Wrong username or password" means the backend answered but rejected the credentials; after 10 failed attempts in a minute the login route returns 429 for that IP — wait a minute and retry.
 
-`POST /api/analyze-message`
+## Documentation
 
-Request:
-
-```json
-{
-  "message": "Your bank account is blocked. Click this link to verify your account."
-}
-```
-
-Response:
-
-```json
-{
-  "status": "HIGH RISK",
-  "risk_score": 92,
-  "category": "Phishing",
-  "reasons": ["Urgent account warning", "Suspicious link", "Request for account verification"],
-  "suspicious_keywords": ["blocked", "verify your account"],
-  "urls": [],
-  "recommendations": ["Do not click suspicious links", "Never share OTP or passwords"]
-}
-```
-
-- Classification: `SAFE` (green), `SUSPICIOUS` (yellow), or `HIGH RISK` (red).
-- Risk score: 0–100.
-- Detection is entirely rule-based and offline; no links are visited, no
-  attachments are opened, and no external APIs or API keys are required.
-- Empty messages and inputs longer than 10,000 characters are rejected.
-
-### Testing
-
-Run the analyzer tests:
-
-```console
-pytest tests/test_message_detect.py tests/test_web.py -k analyze
-```
-
-## Testing
-
-Run the built-in synthetic SYN-flood scenario without a pcap or configuration
-file:
-
-```console
-minimon demo
-```
-
-It prints one-second traffic rates for normal traffic, a flood against one
-host, and recovery, along with the detected attack and recovery events.
-
-For a 30-second pcap replay instead, generate the offline capture and run it
-with a configuration that monitors `203.0.113.0/24`:
-
-```console
-python scripts/generate_pcap.py --output synthetic_flood.pcap
-minimon run --config demo.yaml --pcap synthetic_flood.pcap
-```
-
-The root `Makefile` provides `setup`, `test`, `lint`, `demo`, and `docker-up`.
-The demo generates and replays a local synthetic SYN flood, then prints the
-normal-traffic, detected attack, classified type, and recovery timeline:
-
-```console
-make setup
-make demo
-```
-
-`make docker-up` starts the Minimon, Prometheus, and Grafana Compose stack.
-GNU Make and Docker Compose are required for those targets.
-
-Install the package and run the test suite from a fresh clone:
-
-```console
-python -m pip install -e .
-pytest
-```
-
-For lint checks, install the development extra:
-
-```console
-python -m pip install -e ".[dev]"
-ruff check .
-ruff format --check .
-```
-
-CI runs these checks on Python 3.11 and 3.13:
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-
-## Benchmarks
-
-Install the optional ML and plotting dependencies, then run both reproducible
-benchmarks from the repository root:
-
-```console
-python -m pip install -e ".[ml,bench]"
-python benchmarks/aggregation_throughput.py
-python benchmarks/detector_comparison.py
-```
-
-The aggregation benchmark processes one million synthetic records and reports
-packets/s plus retained and peak Python heap. The detector benchmark reports
-episode-level precision, recall, and confirmed-event delay at 10%, 50%, 100%,
-and 200% of the packet-rate threshold. Results and the comparison chart are
-saved in [`docs/aggregation-benchmark.md`](docs/aggregation-benchmark.md),
-[`docs/detector-comparison.md`](docs/detector-comparison.md), and
-[`docs/detector-comparison.png`](docs/detector-comparison.png).
-
-![Threshold and IsolationForest benchmark chart](docs/detector-comparison.png)
-
-## Limitations and tradeoffs
-
-- Synthetic pcap results are functional examples, not evidence of production
-  accuracy. Tune thresholds and ML baselines with representative traffic.
-- Capture and dispatch queues are bounded; overload drops the oldest queued
-  packets to cap memory and favors recent traffic.
-- NetFlow and sFlow use unauthenticated UDP. Keep the loopback default or use a
-  trusted network and firewall when binding remotely.
-- Loading joblib models can execute pickle payloads; load only trusted files.
-- nftables enforcement is opt-in, Linux-specific, and requires `CAP_NET_ADMIN`.
-- The active window tracks at most 10,000 hosts and 100,000 unique flows. New
-  hosts are omitted at the host limit; packets for already tracked hosts still
-  contribute packet/byte counts after the flow limit, but flow/source metrics
-  may be incomplete. Capacity drops are logged.
-- Live and NetFlow records more than 30 seconds ahead of the local clock are
-  discarded to prevent exporter clock skew from advancing the detector far
-  into the future.
-- IP fragments are grouped by their fragment identifier and protocol; Minimon
-  does not reassemble fragments, so non-initial fragments have no transport
-  ports.
-- Webhook destinations are trusted configuration. Redirect responses are not
-  followed, but use only destinations controlled by the operator.
-
-## Roadmap
-
-- Consider approximate flow counting when a hard cardinality cap is reached.
-- Add exporter source allowlists or authenticated collector transport.
-- Compare detectors on labeled captures and publish reproducible performance
-  benchmarks.
-
-## License
-
-This project is released under the [MIT License](LICENSE).
+- `docs/ARCHITECTURE.md` — components, data flow, database schema, security design
+- `docs/TEST_PLAN.md` — test strategy, test cases, acceptance criteria
+- `docs/VIVA_QA.md` — 25 viva questions with answers
